@@ -1,0 +1,35 @@
+{
+  "operators": [
+    {
+      "name": "JR東日本",
+      "lines": [
+        {
+          "name": "山手線",
+          "color": "#1a8f4b",
+          "stations": [
+            {"kanji": "東京", "hiragana": "とうきょう", "ro": "Tokyo", "transfer": "JT,JU,JY,JC,JO,JE,M,T"},
+            {"kanji": "神田", "hiragana": "かんだ", "ro": "Kanda", "transfer": "JC,JK,G"},
+            {"kanji": "秋葉原", "hiragana": "あきはばら", "ro": "Akihabara", "transfer": "JB,JK,H"},
+            {"kanji": "御徒町", "hiragana": "おかちまち", "ro": "Okachimachi", "transfer": "JK"},
+            {"kanji": "上野", "hiragana": "うえの", "ro": "Ueno", "transfer": "JU,JK,G,H"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "東京メトロ",
+      "lines": [
+        {
+          "name": "銀座線",
+          "color": "#ff9500",
+          "stations": [
+            {"kanji": "浅草", "hiragana": "あさくさ", "ro": "Asakusa", "transfer": "A,TS"},
+            {"kanji": "田原町", "hiragana": "たわらまち", "ro": "Tawaramachi", "transfer": ""},
+            {"kanji": "稲荷町", "hiragana": "いなりちょう", "ro": "Inaricho", "transfer": ""},
+            {"kanji": "上野", "hiragana": "うえの", "ro": "Ueno", "transfer": "G,H,JR"}
+          ]
+        }
+      ]
+    }
+  ]
+}

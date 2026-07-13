@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a8f4b" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>多路線 駅看板 PWA - サガ版</title>
+  <style>
+    :root{
+      --jr-green:#1a8f4b;
+      --bg:#0b0f14;
+      --panel:#0f1722;
+      --text:#e8eef6;
+      --muted:#a7b3c4;
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100svh;
+      background: radial-gradient(1200px 700px at 50% -10%, #19334a 0%, var(--bg) 60%);
+      color:var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      overflow:hidden;
+    }
+    .app-container{ width:100%; max-width:900px; display:flex; flex-direction:column; gap:24px; }
+    .sign-board{
+      background: #fff;
+      color: #333;
+      padding: 30px;
+      border-radius: 4px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .line-bar{
+      width: 100%;
+      height: 24px;
+      background: var(--line-color, var(--jr-green));
+      margin-bottom: 20px;
+    }
+    .station-name{ font-size: 84px; font-weight: bold; margin: 0; line-height: 1.1; }
+    .station-kana{ font-size: 32px; color: #666; margin-bottom: 5px; }
+    .station-ro{ font-size: 28px; color: #888; text-transform: uppercase; margin-bottom: 20px; }
+    .nav-stations{ width: 100%; display: flex; justify-content: space-between; border-top: 4px solid #333; padding-top: 10px; }
+    .nav-item{ display: flex; flex-direction: column; width: 40%; }
+    .nav-item.left{ align-items: flex-start; }
+    .nav-item.right{ align-items: flex-end; }
+    .nav-label{ font-size: 14px; color: #999; }
+    .nav-name{ font-size: 24px; font-weight: bold; }
+    
+    .controls{ background: rgba(255,255,255,0.05); padding: 20px; border-radius: 18px; display: flex; flex-direction: column; gap: 15px; }
+    select, button{
+      appearance: none; border: none; border-radius: 12px; padding: 16px;
+      font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    select{ background: #1e293b; color: white; width: 100%; border: 1px solid #334155; }
+    button{ background: var(--jr-green); color: white; }
+    button:active{ transform: scale(0.98); }
+    .btn-group{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="controls">
+    <select id="lineSelect"></select>
+    <div class="btn-group">
+      <button id="nextBtn">次の駅へ</button>
+      <button id="randomBtn" style="background:#334155;">ランダム</button>
+    </div>
+  </div>
+
+  <div class="sign-board" id="board">
+    <div class="line-bar" id="lineBar"></div>
+    <div class="station-kana" id="mainKana"></div>
+    <div class="station-name" id="mainName"></div>
+    <div class="station-ro" id="mainRo"></div>
+
+    <div class="nav-stations">
+      <div class="nav-item left">
+        <span class="nav-label">前の方</span>
+        <span class="nav-name" id="prevName">---</span>
+      </div>
+      <div class="nav-item right">
+        <span class="nav-label">次の方</span>
+        <span class="nav-name" id="nextName">---</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // JSONファイルを読み込む代わりに、ここにデータを直接書きます
+  const masterData = {
+    "operators": [
+      {
+        "name": "JR東日本",
+        "lines": [
+          {
+            "name": "山手線",
+            "color": "#1a8f4b",
+            "stations": [
+              {"kanji": "東京", "hiragana": "とうきょう", "ro": "Tokyo"},
+              {"kanji": "有楽町", "hiragana": "ゆうらくちょう", "ro": "Yurakucho"},
+              {"kanji": "新橋", "hiragana": "しんばし", "ro": "Shimbashi"},
+              {"kanji": "品川", "hiragana": "しながわ", "ro": "Shinagawa"},
+              {"kanji": "渋谷", "hiragana": "しぶや", "ro": "Shibuya"},
+              {"kanji": "新宿", "hiragana": "しんじゅく", "ro": "Shinjuku"},
+              {"kanji": "池袋", "hiragana": "いけぶくろ", "ro": "Ikebukuro"},
+              {"kanji": "上野", "hiragana": "うえの", "ro": "Ueno"}
+            ]
+          }
+        ]
+      },
+      {
+        "name": "東京メトロ",
+        "lines": [
+          {
+            "name": "銀座線",
+            "color": "#ff9500",
+            "stations": [
+              {"kanji": "浅草", "hiragana": "あさくさ", "ro": "Asakusa"},
+              {"kanji": "田原町", "hiragana": "たわらまち", "ro": "Tawaramachi"},
+              {"kanji": "稲荷町", "hiragana": "いなりちょう", "ro": "Inaricho"},
+              {"kanji": "上野", "hiragana": "うえの", "ro": "Ueno"},
+              {"kanji": "銀座", "hiragana": "ぎんざ", "ro": "Ginza"},
+              {"kanji": "渋谷", "hiragana": "しぶや", "ro": "Shibuya"}
+            ]
+          }
+        ]
+      }
+    ]
+  };
+
+  let currentStations = [];
+  let idx = 0;
+
+  function initApp() {
+    const select = document.getElementById("lineSelect");
+    select.innerHTML = "";
+    
+    masterData.operators.forEach((op, opIdx) => {
+      op.lines.forEach((line, lineIdx) => {
+        const opt = document.createElement("option");
+        opt.value = `${opIdx}-${lineIdx}`;
+        opt.textContent = `${op.name} ${line.name}`;
+        select.appendChild(opt);
+      });
+    });
+
+    select.addEventListener("change", (e) => {
+      const [o, l] = e.target.value.split("-");
+      loadLine(masterData.operators[o].lines[l]);
+    });
+
+    loadLine(masterData.operators[0].lines[0]);
+  }
+
+  function loadLine(line) {
+    currentStations = line.stations;
+    document.documentElement.style.setProperty('--line-color', line.color || '#1a8f4b');
+    idx = 0;
+    render();
+  }
+
+  function render() {
+    const s = currentStations[idx];
+    document.getElementById("mainName").textContent = s.kanji;
+    document.getElementById("mainKana").textContent = s.hiragana;
+    document.getElementById("mainRo").textContent = s.ro;
+
+    const pIdx = (idx - 1 + currentStations.length) % currentStations.length;
+    const nIdx = (idx + 1) % currentStations.length;
+
+    document.getElementById("prevName").textContent = currentStations[pIdx].kanji;
+    document.getElementById("nextName").textContent = currentStations[nIdx].kanji;
+  }
+
+  document.getElementById("nextBtn").addEventListener("click", () => {
+    idx = (idx + 1) % currentStations.length;
+    render();
+  });
+
+  document.getElementById("randomBtn").addEventListener("click", () => {
+    idx = Math.floor(Math.random() * currentStations.length);
+    render();
+  });
+
+  initApp();
+</script>
+</body>
+</html>

@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#1a8f4b" id="themeColorMeta" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>多路線 駅看板 PWA</title>
+  <style>
+    :root{
+      --jr-green:#1a8f4b;
+      --line-color: var(--jr-green);
+      --bg:#0b0f14;
+      --panel:#0f1722;
+      --text:#e8eef6;
+      --muted:#a7b3c4;
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100svh;
+      background: radial-gradient(1200px 700px at 50% -10%, #19334a 0%, var(--bg) 60%);
+      color:var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .app{
+      width:min(520px, 100%);
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    /* 路線選択 */
+    .lineselect{
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .lineselect label{
+      display:block;
+      font-size:11px;
+      color:var(--muted);
+      letter-spacing:.06em;
+      margin-bottom:6px;
+    }
+    #lineSelect{
+      width:100%;
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.14);
+      color:var(--text);
+      padding:12px 14px;
+      border-radius:12px;
+      font-weight:700;
+      font-size:15px;
+      font-family:inherit;
+    }
+    #lineSelect option{ color:#0b0f14; }
+
+    /* 駅看板 */
+    .sign{
+      background: linear-gradient(180deg, #0f1c2a 0%, var(--panel) 100%);
+      border: 1px solid #1d2a3a;
+      border-radius: 18px;
+      padding: 16px 16px 14px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+    .sign::before{
+      content:"";
+      position:absolute; inset:-1px;
+      border-radius:18px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--line-color) 35%, transparent), transparent);
+      pointer-events:none;
+      opacity:.7;
+    }
+
+    .jrbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+      position:relative;
+      z-index:1;
+    }
+    .jrlogo{
+      display:flex; align-items:center; gap:8px;
+      font-weight:700;
+      letter-spacing:.02em;
+      color:#dff6ea;
+    }
+    .dot{
+      width:10px; height:10px; border-radius:999px;
+      background: var(--line-color);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--line-color) 18%, transparent);
+    }
+    .badge{
+      font-size:12px;
+      color: #eafff3;
+      background: color-mix(in srgb, var(--line-color) 22%, transparent);
+      border: 1px solid color-mix(in srgb, var(--line-color) 45%, transparent);
+      padding:6px 10px;
+      border-radius: 999px;
+      white-space:nowrap;
+    }
+
+    .stationname{
+      position:relative;
+      z-index:1;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      padding: 6px 2px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .jp{
+      font-size:44px;
+      font-weight:800;
+      line-height:1.05;
+      letter-spacing:.02em;
+    }
+    .kana{
+      font-size:16px;
+      color: #b9d6c7;
+      letter-spacing: .12em;
+      margin-top: -6px;
+      font-weight: 650;
+    }
+    .romaji{
+      color: var(--muted);
+      font-weight:600;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      font-size:14px;
+    }
+
+    .linebar{
+      position:relative;
+      z-index:1;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding-top:12px;
+    }
+    .linechip{
+      display:flex; align-items:center; gap:8px;
+      padding:8px 10px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      font-weight:700;
+      white-space:nowrap;
+    }
+    .ring{
+      width:14px; height:14px; border-radius:999px;
+      border: 3px solid var(--line-color);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--line-color) 14%, transparent);
+    }
+    .nextbox{
+      margin-left:auto;
+      text-align:right;
+    }
+    .nextlabel{
+      font-size:11px; color: var(--muted);
+    }
+    .nextstation{
+      font-weight:800;
+      font-size:15px;
+      margin-top:2px;
+    }
+
+    /* 乗り換え案内 */
+    .transfer{
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 14px;
+      padding: 12px 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    .transfer h2{
+      margin:0 0 10px;
+      font-size:13px;
+      color:#d8e3f2;
+      letter-spacing:.06em;
+    }
+    .lines{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+    }
+
+    .pill{
+      font-size:12px;
+      padding:8px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      color:#e9f1fb;
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+      line-height:1.1;
+      min-width: fit-content;
+    }
+    .pill.muted{
+      color: var(--muted);
+      background: rgba(255,255,255,.03);
+    }
+    .line-kana{
+      font-size:10px;
+      color:#9fb7aa;
+      letter-spacing:.1em;
+    }
+
+    /* コントロール */
+    .controls{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .btnrow{
+      display:flex;
+      gap:10px;
+      flex: 1 1 auto;
+    }
+    button{
+      appearance:none;
+      border:none;
+      border-radius:14px;
+      padding:12px 14px;
+      font-weight:800;
+      color:#07110b;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--line-color) 65%, white 25%) 0%, var(--line-color) 100%);
+      box-shadow: 0 14px 35px color-mix(in srgb, var(--line-color) 30%, transparent);
+      cursor:pointer;
+      flex: 1 1 120px;
+    }
+    button.secondary{
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      color: var(--text);
+      box-shadow:none;
+      font-weight:750;
+    }
+    button:active{ transform: translateY(1px); }
+
+    .toggle{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      padding:10px 12px;
+      border-radius:14px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--muted);
+      flex: 0 0 auto;
+      user-select:none;
+    }
+    .toggle input{ width:18px; height:18px; }
+    .footer{
+      color: rgba(255,255,255,.35);
+      font-size:12px;
+      text-align:center;
+      padding-top:4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="lineselect">
+      <label for="lineSelect">路線を選択</label>
+      <select id="lineSelect"></select>
+    </div>
+
+    <div class="sign" role="img" aria-label="駅の看板">
+      <div class="jrbar">
+        <div class="jrlogo"><span class="dot"></span> <span id="operatorName">JR EAST</span></div>
+        <div class="badge" id="directionBadge">外回り（時計回り）</div>
+      </div>
+
+      <div class="stationname">
+        <div class="jp" id="stationJp">東京</div>
+        <div class="kana" id="stationKana">とうきょう</div>
+        <div class="romaji" id="stationRo">TOKYO</div>
+      </div>
+
+      <div class="linebar">
+        <div class="linechip"><span class="ring"></span> <span id="lineName">山手線</span></div>
+        <div class="nextbox">
+          <div class="nextlabel">Next</div>
+          <div class="nextstation" id="nextStation">有楽町</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="transfer">
+      <h2>乗り換え案内</h2>
+      <div class="lines" id="transferLines"></div>
+    </div>
+
+    <div class="controls">
+      <div class="btnrow">
+        <button id="nextBtn">次の駅</button>
+        <button class="secondary" id="randomBtn">ランダム</button>
+      </div>
+
+      <label class="toggle" title="進行方向を切り替え">
+        <input type="checkbox" id="dirToggle" />
+        <span id="dirText">外回り</span>
+      </label>
+    </div>
+
+    <div class="footer">オフライン対応 / ホーム画面に追加できます（音はボタン押下で再生）</div>
+  </div>
+
+  <script>
+    // ===== 路線データ =====
+    // stations は {jp,kana,ro,transfer} の配列。transfer は {name,kana} の配列（無ければ "—"）。
+    // loop:true の路線は環状運転（外回り/内回り）、false は終端で折り返す（◯◯方面）。
+    const masterData = {
+      operators: [
+        {
+          name: "JR東日本",
+          lines: [
+            {
+              name: "山手線",
+              color: "#1a8f4b",
+              loop: true,
+              stations: [
+                { jp:"東京", kana:"とうきょう", ro:"TOKYO", transfer:[
+                  {name:"丸ノ内線", kana:"まるのうちせん"},
+                  {name:"中央線", kana:"ちゅうおうせん"},
+                  {name:"京葉線", kana:"けいようせん"},
+                  {name:"東海道新幹線", kana:"とうかいどうしんかんせん"},
+                  {name:"東北・北海道新幹線", kana:"とうほく・ほっかいどうしんかんせん"},
+                  {name:"上越新幹線", kana:"じょうえつしんかんせん"},
+                  {name:"北陸新幹線", kana:"ほくりくしんかんせん"}
+                ]},
+                { jp:"有楽町", kana:"ゆうらくちょう", ro:"YURAKUCHO", transfer:[ {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"日比谷線（徒歩圏）", kana:"ひびやせん"} ] },
+                { jp:"新橋", kana:"しんばし", ro:"SHIMBASHI", transfer:[ {name:"銀座線", kana:"ぎんざせん"}, {name:"浅草線", kana:"あさくさせん"}, {name:"ゆりかもめ", kana:"ゆりかもめ"} ] },
+                { jp:"浜松町", kana:"はままつちょう", ro:"HAMAMATSUCHO", transfer:[ {name:"東京モノレール", kana:"とうきょうものれーる"}, {name:"大江戸線（大門）", kana:"おおえどせん（だいもん）"} ] },
+                { jp:"田町", kana:"たまち", ro:"TAMACHI", transfer:[ {name:"三田線（三田）", kana:"みたせん（みた）"}, {name:"浅草線（三田）", kana:"あさくさせん（みた）"} ] },
+                { jp:"高輪ゲートウェイ", kana:"たかなわげーとうぇい", ro:"TAKANAWA GATEWAY", transfer:[ {name:"京浜東北線", kana:"けいひんとうほくせん"} ] },
+                { jp:"品川", kana:"しながわ", ro:"SHINAGAWA", transfer:[ {name:"東海道新幹線", kana:"とうかいどうしんかんせん"}, {name:"京急線", kana:"けいきゅうせん"}, {name:"横須賀線", kana:"よこすかせん"}, {name:"京浜東北線", kana:"けいひんとうほくせん"} ] },
+                { jp:"大崎", kana:"おおさき", ro:"OSAKI", transfer:[ {name:"りんかい線", kana:"りんかいせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"} ] },
+                { jp:"五反田", kana:"ごたんだ", ro:"GOTANDA", transfer:[ {name:"浅草線", kana:"あさくさせん"}, {name:"東急池上線", kana:"とうきゅういけがみせん"} ] },
+                { jp:"目黒", kana:"めぐろ", ro:"MEGURO", transfer:[ {name:"南北線", kana:"なんぼくせん"}, {name:"三田線", kana:"みたせん"}, {name:"東急目黒線", kana:"とうきゅうめぐろせん"} ] },
+                { jp:"恵比寿", kana:"えびす", ro:"EBISU", transfer:[ {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"渋谷", kana:"しぶや", ro:"SHIBUYA", transfer:[
+                  {name:"銀座線", kana:"ぎんざせん"},
+                  {name:"半蔵門線", kana:"はんぞうもんせん"},
+                  {name:"副都心線", kana:"ふくとしんせん"},
+                  {name:"東急東横線", kana:"とうきゅうとうよこせん"},
+                  {name:"田園都市線", kana:"でんえんとしせん"},
+                  {name:"井の頭線", kana:"いのかしらせん"}
+                ]},
+                { jp:"原宿", kana:"はらじゅく", ro:"HARAJUKU", transfer:[ {name:"千代田線（明治神宮前）", kana:"ちよだせん（めいじじんぐうまえ）"}, {name:"副都心線（明治神宮前）", kana:"ふくとしんせん（めいじじんぐうまえ）"} ] },
+                { jp:"代々木", kana:"よよぎ", ro:"YOYOGI", transfer:[ {name:"大江戸線", kana:"おおえどせん"}, {name:"中央・総武線", kana:"ちゅうおう・そうぶせん"} ] },
+                { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[
+                  {name:"丸ノ内線", kana:"まるのうちせん"},
+                  {name:"副都心線", kana:"ふくとしんせん"},
+                  {name:"都営新宿線", kana:"とえいしんじゅくせん"},
+                  {name:"大江戸線", kana:"おおえどせん"},
+                  {name:"小田急線", kana:"おだきゅうせん"},
+                  {name:"京王線", kana:"けいおうせん"}
+                ]},
+                { jp:"新大久保", kana:"しんおおくぼ", ro:"SHIN-OKUBO", transfer:["—"] },
+                { jp:"高田馬場", kana:"たかだのばば", ro:"TAKADANOBABA", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"西武新宿線", kana:"せいぶしんじゅくせん"} ] },
+                { jp:"目白", kana:"めじろ", ro:"MEJIRO", transfer:["—"] },
+                { jp:"池袋", kana:"いけぶくろ", ro:"IKEBUKURO", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"西武池袋線", kana:"せいぶいけぶくろせん"} ] },
+                { jp:"大塚", kana:"おおつか", ro:"OTSUKA", transfer:[ {name:"都電荒川線", kana:"とでんあらかわせん"} ] },
+                { jp:"巣鴨", kana:"すがも", ro:"SUGAMO", transfer:[ {name:"三田線", kana:"みたせん"} ] },
+                { jp:"駒込", kana:"こまごめ", ro:"KOMAGOME", transfer:[ {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"田端", kana:"たばた", ro:"TABATA", transfer:[ {name:"京浜東北線", kana:"けいひんとうほくせん"} ] },
+                { jp:"西日暮里", kana:"にしにっぽり", ro:"NISHI-NIPPORI", transfer:[ {name:"千代田線", kana:"ちよだせん"}, {name:"日暮里・舎人ライナー", kana:"にっぽり・とねりらいなー"} ] },
+                { jp:"日暮里", kana:"にっぽり", ro:"NIPPORI", transfer:[ {name:"京成本線", kana:"けいせいほんせん"}, {name:"日暮里・舎人ライナー", kana:"にっぽり・とねりらいなー"} ] },
+                { jp:"鶯谷", kana:"うぐいすだに", ro:"UGUISUDANI", transfer:["—"] },
+                { jp:"上野", kana:"うえの", ro:"UENO", transfer:[ {name:"銀座線", kana:"ぎんざせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"京成本線", kana:"けいせいほんせん"}, {name:"東北・北海道新幹線", kana:"とうほく・ほっかいどうしんかんせん"}, {name:"上越新幹線", kana:"じょうえつしんかんせん"}, {name:"北陸新幹線", kana:"ほくりくしんかんせん"} ] },
+                { jp:"御徒町", kana:"おかちまち", ro:"OKACHIMACHI", transfer:[ {name:"大江戸線（上野御徒町）", kana:"おおえどせん（うえのおかちまち）"}, {name:"銀座線（上野広小路）", kana:"ぎんざせん（うえのひろこうじ）"}, {name:"日比谷線（仲御徒町）", kana:"ひびやせん（なかおかちまち）"} ] },
+                { jp:"秋葉原", kana:"あきはばら", ro:"AKIHABARA", transfer:[ {name:"日比谷線", kana:"ひびやせん"}, {name:"つくばエクスプレス", kana:"つくばえくすぷれす"}, {name:"中央・総武線", kana:"ちゅうおう・そうぶせん"} ] },
+                { jp:"神田", kana:"かんだ", ro:"KANDA", transfer:[ {name:"銀座線", kana:"ぎんざせん"}, {name:"中央線", kana:"ちゅうおうせん"} ] }
+              ]
+            },
+            {
+              name: "中央線",
+              color: "#f15a22",
+              loop: false,
+              stations: [
+                { jp:"東京", kana:"とうきょう", ro:"TOKYO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"東海道新幹線", kana:"とうかいどうしんかんせん"} ] },
+                { jp:"神田", kana:"かんだ", ro:"KANDA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"銀座線", kana:"ぎんざせん"} ] },
+                { jp:"御茶ノ水", kana:"おちゃのみず", ro:"OCHANOMIZU", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"総武線（各停）", kana:"そうぶせん"} ] },
+                { jp:"四ツ谷", kana:"よつや", ro:"YOTSUYA", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"小田急線", kana:"おだきゅうせん"}, {name:"京王線", kana:"けいおうせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"大江戸線", kana:"おおえどせん"} ] },
+                { jp:"中野", kana:"なかの", ro:"NAKANO", transfer:[ {name:"東西線", kana:"とうざいせん"} ] },
+                { jp:"高円寺", kana:"こうえんじ", ro:"KOENJI", transfer:["—"] },
+                { jp:"阿佐ケ谷", kana:"あさがや", ro:"ASAGAYA", transfer:["—"] },
+                { jp:"荻窪", kana:"おぎくぼ", ro:"OGIKUBO", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"} ] },
+                { jp:"西荻窪", kana:"にしおぎくぼ", ro:"NISHI-OGIKUBO", transfer:["—"] },
+                { jp:"吉祥寺", kana:"きちじょうじ", ro:"KICHIJOJI", transfer:[ {name:"京王井の頭線", kana:"けいおういのかしらせん"} ] },
+                { jp:"三鷹", kana:"みたか", ro:"MITAKA", transfer:["—"] },
+                { jp:"武蔵境", kana:"むさしさかい", ro:"MUSASHI-SAKAI", transfer:[ {name:"西武多摩川線", kana:"せいぶたまがわせん"} ] },
+                { jp:"東小金井", kana:"ひがしこがねい", ro:"HIGASHI-KOGANEI", transfer:["—"] },
+                { jp:"武蔵小金井", kana:"むさしこがねい", ro:"MUSASHI-KOGANEI", transfer:["—"] },
+                { jp:"国分寺", kana:"こくぶんじ", ro:"KOKUBUNJI", transfer:[ {name:"西武国分寺線", kana:"せいぶこくぶんじせん"}, {name:"西武多摩湖線", kana:"せいぶたまこせん"} ] },
+                { jp:"西国分寺", kana:"にしこくぶんじ", ro:"NISHI-KOKUBUNJI", transfer:[ {name:"武蔵野線", kana:"むさしのせん"} ] },
+                { jp:"国立", kana:"くにたち", ro:"KUNITACHI", transfer:["—"] },
+                { jp:"立川", kana:"たちかわ", ro:"TACHIKAWA", transfer:[ {name:"青梅線", kana:"おうめせん"}, {name:"南武線", kana:"なんぶせん"}, {name:"多摩モノレール", kana:"たまものれーる"} ] },
+                { jp:"日野", kana:"ひの", ro:"HINO", transfer:["—"] },
+                { jp:"豊田", kana:"とよだ", ro:"TOYODA", transfer:["—"] },
+                { jp:"八王子", kana:"はちおうじ", ro:"HACHIOJI", transfer:[ {name:"横浜線", kana:"よこはません"}, {name:"京王線（京王八王子）", kana:"けいおうせん（けいおうはちおうじ）"} ] },
+                { jp:"西八王子", kana:"にしはちおうじ", ro:"NISHI-HACHIOJI", transfer:["—"] },
+                { jp:"高尾", kana:"たかお", ro:"TAKAO", transfer:[ {name:"京王高尾線", kana:"けいおうたかおせん"} ] }
+              ]
+            }
+          ]
+        },
+        {
+          name: "東京メトロ",
+          lines: [
+            {
+              name: "銀座線",
+              color: "#ff9500",
+              loop: false,
+              stations: [
+                { jp:"渋谷", kana:"しぶや", ro:"SHIBUYA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"半蔵門線", kana:"はんぞうもんせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東急東横線", kana:"とうきゅうとうよこせん"}, {name:"田園都市線", kana:"でんえんとしせん"}, {name:"井の頭線", kana:"いのかしらせん"} ] },
+                { jp:"表参道", kana:"おもてさんどう", ro:"OMOTESANDO", transfer:[ {name:"千代田線", kana:"ちよだせん"}, {name:"半蔵門線", kana:"はんぞうもんせん"} ] },
+                { jp:"外苑前", kana:"がいえんまえ", ro:"GAIENMAE", transfer:["—"] },
+                { jp:"青山一丁目", kana:"あおやまいっちょうめ", ro:"AOYAMA-ITCHOME", transfer:[ {name:"半蔵門線", kana:"はんぞうもんせん"}, {name:"大江戸線", kana:"おおえどせん"} ] },
+                { jp:"赤坂見附", kana:"あかさかみつけ", ro:"AKASAKA-MITSUKE", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"} ] },
+                { jp:"溜池山王", kana:"ためいけさんのう", ro:"TAMEIKE-SANNO", transfer:[ {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"虎ノ門", kana:"とらのもん", ro:"TORANOMON", transfer:[ {name:"日比谷線（徒歩圏）", kana:"ひびやせん"} ] },
+                { jp:"新橋", kana:"しんばし", ro:"SHIMBASHI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"浅草線", kana:"あさくさせん"}, {name:"ゆりかもめ", kana:"ゆりかもめ"} ] },
+                { jp:"銀座", kana:"ぎんざ", ro:"GINZA", transfer:[ {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"京橋", kana:"きょうばし", ro:"KYOBASHI", transfer:["—"] },
+                { jp:"日本橋", kana:"にほんばし", ro:"NIHOMBASHI", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"浅草線", kana:"あさくさせん"} ] },
+                { jp:"三越前", kana:"みつこしまえ", ro:"MITSUKOSHIMAE", transfer:[ {name:"半蔵門線", kana:"はんぞうもんせん"} ] },
+                { jp:"神田", kana:"かんだ", ro:"KANDA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"末広町", kana:"すえひろちょう", ro:"SUEHIROCHO", transfer:["—"] },
+                { jp:"上野広小路", kana:"うえのひろこうじ", ro:"UENO-HIROKOJI", transfer:[ {name:"大江戸線（上野御徒町）", kana:"おおえどせん（うえのおかちまち）"} ] },
+                { jp:"上野", kana:"うえの", ro:"UENO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"京成本線", kana:"けいせいほんせん"} ] },
+                { jp:"稲荷町", kana:"いなりちょう", ro:"INARICHO", transfer:["—"] },
+                { jp:"田原町", kana:"たわらまち", ro:"TAWARAMACHI", transfer:["—"] },
+                { jp:"浅草", kana:"あさくさ", ro:"ASAKUSA", transfer:[ {name:"浅草線", kana:"あさくさせん"}, {name:"東武スカイツリーライン", kana:"とうぶすかいつりーらいん"}, {name:"つくばエクスプレス", kana:"つくばえくすぷれす"} ] }
+              ]
+            },
+            {
+              name: "丸ノ内線",
+              color: "#f62e36",
+              loop: false,
+              stations: [
+                { jp:"荻窪", kana:"おぎくぼ", ro:"OGIKUBO", transfer:[ {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"南阿佐ケ谷", kana:"みなみあさがや", ro:"MINAMI-ASAGAYA", transfer:["—"] },
+                { jp:"新高円寺", kana:"しんこうえんじ", ro:"SHIN-KOENJI", transfer:["—"] },
+                { jp:"東高円寺", kana:"ひがしこうえんじ", ro:"HIGASHI-KOENJI", transfer:["—"] },
+                { jp:"新中野", kana:"しんなかの", ro:"SHIN-NAKANO", transfer:["—"] },
+                { jp:"中野坂上", kana:"なかのさかうえ", ro:"NAKANO-SAKAUE", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"西新宿", kana:"にししんじゅく", ro:"NISHI-SHINJUKU", transfer:["—"] },
+                { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"小田急線", kana:"おだきゅうせん"}, {name:"京王線", kana:"けいおうせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"大江戸線", kana:"おおえどせん"} ] },
+                { jp:"新宿三丁目", kana:"しんじゅくさんちょうめ", ro:"SHINJUKU-SANCHOME", transfer:[ {name:"副都心線", kana:"ふくとしんせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"} ] },
+                { jp:"四谷三丁目", kana:"よつやさんちょうめ", ro:"YOTSUYA-SANCHOME", transfer:["—"] },
+                { jp:"四ツ谷", kana:"よつや", ro:"YOTSUYA", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"赤坂見附", kana:"あかさかみつけ", ro:"AKASAKA-MITSUKE", transfer:[ {name:"銀座線", kana:"ぎんざせん"} ] },
+                { jp:"国会議事堂前", kana:"こっかいぎじどうまえ", ro:"KOKKAI-GIJIDOMAE", transfer:[ {name:"千代田線", kana:"ちよだせん"} ] },
+                { jp:"霞ケ関", kana:"かすみがせき", ro:"KASUMIGASEKI", transfer:[ {name:"日比谷線", kana:"ひびやせん"}, {name:"千代田線", kana:"ちよだせん"} ] },
+                { jp:"銀座", kana:"ぎんざ", ro:"GINZA", transfer:[ {name:"銀座線", kana:"ぎんざせん"}, {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"東京", kana:"とうきょう", ro:"TOKYO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"東海道新幹線", kana:"とうかいどうしんかんせん"} ] },
+                { jp:"大手町", kana:"おおてまち", ro:"OTEMACHI", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"千代田線", kana:"ちよだせん"}, {name:"半蔵門線", kana:"はんぞうもんせん"}, {name:"三田線", kana:"みたせん"} ] },
+                { jp:"淡路町", kana:"あわじちょう", ro:"AWAJICHO", transfer:[ {name:"新宿線（小川町）", kana:"しんじゅくせん（おがわまち）"} ] },
+                { jp:"御茶ノ水", kana:"おちゃのみず", ro:"OCHANOMIZU", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"総武線（各停）", kana:"そうぶせん"} ] },
+                { jp:"本郷三丁目", kana:"ほんごうさんちょうめ", ro:"HONGO-SANCHOME", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"後楽園", kana:"こうらくえん", ro:"KORAKUEN", transfer:[ {name:"南北線", kana:"なんぼくせん"}, {name:"都営大江戸線（春日）", kana:"とえいおおえどせん（かすが）"} ] },
+                { jp:"茗荷谷", kana:"みょうがだに", ro:"MYOGADANI", transfer:["—"] },
+                { jp:"新大塚", kana:"しんおおつか", ro:"SHIN-OTSUKA", transfer:["—"] },
+                { jp:"池袋", kana:"いけぶくろ", ro:"IKEBUKURO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"西武池袋線", kana:"せいぶいけぶくろせん"} ] }
+              ]
+            },
+            {
+              name: "有楽町線",
+              color: "#c1a470",
+              loop: false,
+              stations: [
+                { jp:"和光市", kana:"わこうし", ro:"WAKOSHI", transfer:[ {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"副都心線", kana:"ふくとしんせん"} ] },
+                { jp:"地下鉄成増", kana:"ちかてつなります", ro:"CHIKATETSU-NARIMASU", transfer:["—"] },
+                { jp:"地下鉄赤塚", kana:"ちかてつあかつか", ro:"CHIKATETSU-AKATSUKA", transfer:["—"] },
+                { jp:"平和台", kana:"へいわだい", ro:"HEIWADAI", transfer:["—"] },
+                { jp:"氷川台", kana:"ひかわだい", ro:"HIKAWADAI", transfer:["—"] },
+                { jp:"小竹向原", kana:"こたけむかいはら", ro:"KOTAKE-MUKAIHARA", transfer:[ {name:"副都心線", kana:"ふくとしんせん"}, {name:"西武有楽町線", kana:"せいぶゆうらくちょうせん"} ] },
+                { jp:"千川", kana:"せんかわ", ro:"SENKAWA", transfer:["—"] },
+                { jp:"要町", kana:"かなめちょう", ro:"KANAMECHO", transfer:["—"] },
+                { jp:"池袋", kana:"いけぶくろ", ro:"IKEBUKURO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"西武池袋線", kana:"せいぶいけぶくろせん"} ] },
+                { jp:"東池袋", kana:"ひがしいけぶくろ", ro:"HIGASHI-IKEBUKURO", transfer:["—"] },
+                { jp:"護国寺", kana:"ごこくじ", ro:"GOKOKUJI", transfer:["—"] },
+                { jp:"江戸川橋", kana:"えどがわばし", ro:"EDOGAWABASHI", transfer:["—"] },
+                { jp:"飯田橋", kana:"いいだばし", ro:"IIDABASHI", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"南北線", kana:"なんぼくせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"}, {name:"中央・総武線", kana:"ちゅうおう・そうぶせん"} ] },
+                { jp:"市ケ谷", kana:"いちがや", ro:"ICHIGAYA", transfer:[ {name:"南北線", kana:"なんぼくせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"中央・総武線", kana:"ちゅうおう・そうぶせん"} ] },
+                { jp:"麹町", kana:"こうじまち", ro:"KOJIMACHI", transfer:["—"] },
+                { jp:"永田町", kana:"ながたちょう", ro:"NAGATACHO", transfer:[ {name:"半蔵門線", kana:"はんぞうもんせん"}, {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"桜田門", kana:"さくらだもん", ro:"SAKURADAMON", transfer:["—"] },
+                { jp:"有楽町", kana:"ゆうらくちょう", ro:"YURAKUCHO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"日比谷線（徒歩圏）", kana:"ひびやせん"} ] },
+                { jp:"銀座一丁目", kana:"ぎんざいっちょうめ", ro:"GINZA-ITCHOME", transfer:["—"] },
+                { jp:"新富町", kana:"しんとみちょう", ro:"SHINTOMICHO", transfer:["—"] },
+                { jp:"月島", kana:"つきしま", ro:"TSUKISHIMA", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"豊洲", kana:"とよす", ro:"TOYOSU", transfer:[ {name:"ゆりかもめ", kana:"ゆりかもめ"} ] },
+                { jp:"辰巳", kana:"たつみ", ro:"TATSUMI", transfer:["—"] },
+                { jp:"新木場", kana:"しんきば", ro:"SHIN-KIBA", transfer:[ {name:"りんかい線", kana:"りんかいせん"}, {name:"京葉線", kana:"けいようせん"} ] }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    let currentStations = [];
+    let currentLine = null;
+    let currentOperator = null;
+    let idx = 0;
+    let reversed = false; // 環状線: true=内回り / 非環状線: true=逆方向
+
+    const elJp = document.getElementById("stationJp");
+    const elKana = document.getElementById("stationKana");
+    const elRo = document.getElementById("stationRo");
+    const elNext = document.getElementById("nextStation");
+    const elLines = document.getElementById("transferLines");
+    const badge = document.getElementById("directionBadge");
+    const elOperator = document.getElementById("operatorName");
+    const elLineName = document.getElementById("lineName");
+    const dirToggle = document.getElementById("dirToggle");
+    const dirText = document.getElementById("dirText");
+    const themeColorMeta = document.getElementById("themeColorMeta");
+    const lineSelect = document.getElementById("lineSelect");
+
+    // ====== 発車音（共通） ======
+    const genericSound = new Audio("./sounds/depart.mp3");
+    genericSound.volume = 0.6;
+
+    function playDepartSound(){
+      try{
+        genericSound.currentTime = 0;
+        // iOSはユーザー操作がトリガーでないと弾く場合あり → catchで握りつぶし
+        genericSound.play().catch(()=>{});
+      }catch(_e){}
+    }
+
+    function isDash(x){
+      return x === "—" || x === "-" || x === "ー";
+    }
+
+    function normalizeTransfer(list){
+      if(!list || list.length === 0) return ["—"];
+      return list;
+    }
+
+    // ===== 路線選択UIの構築 =====
+    function buildLineSelect(){
+      lineSelect.innerHTML = "";
+      masterData.operators.forEach((op, opIdx) => {
+        const group = document.createElement("optgroup");
+        group.label = op.name;
+        op.lines.forEach((line, lineIdx) => {
+          const opt = document.createElement("option");
+          opt.value = `${opIdx}-${lineIdx}`;
+          opt.textContent = line.name;
+          group.appendChild(opt);
+        });
+        lineSelect.appendChild(group);
+      });
+      lineSelect.addEventListener("change", (e) => {
+        const [o, l] = e.target.value.split("-").map(Number);
+        loadLine(o, l);
+      });
+    }
+
+    function loadLine(opIdx, lineIdx){
+      currentOperator = masterData.operators[opIdx];
+      currentLine = currentOperator.lines[lineIdx];
+      currentStations = currentLine.stations;
+      idx = 0;
+      reversed = false;
+
+      document.documentElement.style.setProperty("--line-color", currentLine.color);
+      themeColorMeta.setAttribute("content", currentLine.color);
+      elOperator.textContent = currentOperator.name;
+      elLineName.textContent = currentLine.name;
+      dirToggle.checked = false;
+
+      render();
+    }
+
+    function forwardTerminal(){ return currentStations[currentStations.length - 1]; }
+    function backwardTerminal(){ return currentStations[0]; }
+
+    function render(){
+      const cur = currentStations[idx];
+
+      elJp.textContent = cur.jp;
+      elKana.textContent = cur.kana || "";
+      elRo.textContent = cur.ro;
+
+      // Next表示（環状線はループ、非環状線は終端でクランプ）
+      const d = reversed ? -1 : 1;
+      let nextIdx = idx + d;
+      if(currentLine.loop){
+        nextIdx = (nextIdx + currentStations.length) % currentStations.length;
+        elNext.textContent = currentStations[nextIdx].jp;
+      } else {
+        if(nextIdx < 0 || nextIdx >= currentStations.length){
+          elNext.textContent = "（終点）";
+        } else {
+          elNext.textContent = currentStations[nextIdx].jp;
+        }
+      }
+
+      // 乗り換え表示
+      elLines.innerHTML = "";
+      const lines = normalizeTransfer(cur.transfer);
+
+      lines.forEach(line => {
+        const span = document.createElement("span");
+
+        if(typeof line === "string"){
+          span.className = "pill" + (isDash(line) ? " muted" : "");
+          span.textContent = line;
+          elLines.appendChild(span);
+          return;
+        }
+
+        const name = (line && line.name) ? line.name : "—";
+        const kana = (line && line.kana) ? line.kana : "";
+        span.className = "pill" + (isDash(name) ? " muted" : "");
+
+        const top = document.createElement("div");
+        top.textContent = name;
+        span.appendChild(top);
+
+        if(kana && !isDash(name)){
+          const sub = document.createElement("div");
+          sub.className = "line-kana";
+          sub.textContent = kana;
+          span.appendChild(sub);
+        }
+
+        elLines.appendChild(span);
+      });
+
+      // 方向バッジ
+      if(currentLine.loop){
+        badge.textContent = reversed ? "内回り（反時計回り）" : "外回り（時計回り）";
+        dirText.textContent = reversed ? "内回り" : "外回り";
+      } else {
+        const label = reversed ? `${backwardTerminal().jp}方面` : `${forwardTerminal().jp}方面`;
+        badge.textContent = label;
+        dirText.textContent = label;
+      }
+    }
+
+    function step(){
+      const len = currentStations.length;
+      if(currentLine.loop){
+        idx = reversed ? (idx - 1 + len) % len : (idx + 1) % len;
+        return;
+      }
+      // 非環状線: 終端に着いたら折り返す
+      const d = reversed ? -1 : 1;
+      let n = idx + d;
+      if(n < 0 || n >= len){
+        reversed = !reversed;
+        dirToggle.checked = reversed;
+        n = idx + (reversed ? -1 : 1);
+      }
+      idx = n;
+    }
+
+    function next(){
+      playDepartSound();
+      step();
+      render();
+    }
+
+    function random(){
+      playDepartSound();
+      let n = Math.floor(Math.random() * currentStations.length);
+      if (n === idx) n = (n + 1) % currentStations.length;
+      idx = n;
+      render();
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", next);
+    document.getElementById("randomBtn").addEventListener("click", random);
+    dirToggle.addEventListener("change", (e)=>{
+      reversed = e.target.checked;
+      render();
+    });
+
+    // PWA: Service Worker
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js"));
+    }
+
+    buildLineSelect();
+    loadLine(0, 0);
+  </script>
+</body>
+</html>
