@@ -267,6 +267,41 @@
       user-select:none;
     }
     .toggle input{ width:18px; height:18px; }
+    /* ===== 駅メロ（YouTube埋め込み） ===== */
+    .melody{
+      display:none;
+      background: var(--panel);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      padding:12px;
+      box-shadow: var(--shadow);
+    }
+    .melody.on{ display:block; }
+    .melody-head{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:8px; margin-bottom:8px; font-size:14px; font-weight:700;
+    }
+    .melody-title{ color: var(--text); }
+    .melody-title .note{ color: var(--line-color); margin-right:4px; }
+    .melody-hint{
+      display:none;
+      font-size:13px; font-weight:700;
+      color:#1b1b1b;
+      background: color-mix(in srgb, var(--line-color) 80%, white);
+      border-radius:10px; padding:8px 10px; margin-bottom:8px; text-align:center;
+    }
+    .melody-hint.on{ display:block; }
+    .melody-player{
+      width:100%; max-width:360px; margin:0 auto;
+      aspect-ratio: 16 / 9; min-height:200px;
+      border-radius:10px; overflow:hidden; background:#000;
+    }
+    .melody-player iframe{ width:100%; height:100%; border:0; display:block; }
+    .melody-credit{
+      margin-top:6px; font-size:11px; color: var(--muted); text-align:center;
+    }
+    .melody-credit a{ color: var(--muted); }
+
     .footer{
       color: rgba(255,255,255,.35);
       font-size:12px;
@@ -318,6 +353,15 @@
         <input type="checkbox" id="dirToggle" />
         <span id="dirText">外回り</span>
       </label>
+    </div>
+
+    <div class="melody" id="melodyCard">
+      <div class="melody-head">
+        <div class="melody-title"><span class="note">♪</span><span id="melodyNow">駅メロ</span></div>
+      </div>
+      <div class="melody-hint" id="melodyHint">はじめに ▶ を1回タップしてね</div>
+      <div class="melody-player"><div id="ytPlayer"></div></div>
+      <div class="melody-credit" id="melodyCredit"></div>
     </div>
 
     <div class="footer">オフライン対応 / ホーム画面に追加できます（音はボタン押下で再生）</div>
@@ -488,6 +532,39 @@
               name: "有楽町線",
               color: "#c1a470",
               loop: false,
+              // 駅メロ: YouTube動画の該当区間（秒）を埋め込みプレーヤーで再生する。
+              // A = 配列の末尾方向（新木場方面）, B = 先頭方向（和光市方面）。値は [開始, 終了]。
+              melody: {
+                videoId: "3AmPIM1ic_o",
+                title: "東京メトロ有楽町線 発車メロディー集",
+                channel: "駅メロ電車チャンネル",
+                clips: {
+                  "和光市":     { A:[15,22],   B:[15,22] },   // 3番線 ベル
+                  "地下鉄成増": { A:[22,30],   B:[30,38] },
+                  "地下鉄赤塚": { A:[38,45],   B:[45,54] },
+                  "平和台":     { A:[54,61],   B:[61,69] },
+                  "氷川台":     { A:[69,76],   B:[76,84] },
+                  "小竹向原":   { A:[84,91],   B:[100,108] }, // A:1番線 オーバーフロー / B:3番線 キャロット
+                  "千川":       { A:[117,124], B:[124,131] },
+                  "要町":       { A:[131,138], B:[138,146] },
+                  "池袋":       { A:[146,154], B:[154,162] }, // 3番線 bright / 4番線 OK!
+                  "東池袋":     { A:[162,169], B:[169,178] },
+                  "護国寺":     { A:[178,185], B:[185,193] },
+                  "江戸川橋":   { A:[193,200], B:[200,208] },
+                  "飯田橋":     { A:[208,215], B:[215,223] },
+                  "市ケ谷":     { A:[223,229], B:[229,237] },
+                  "麹町":       { A:[237,245], B:[245,252] },
+                  "永田町":     { A:[252,259], B:[259,266] },
+                  "桜田門":     { A:[266,273], B:[273,282] },
+                  "有楽町":     { A:[282,291], B:[291,298] },
+                  "銀座一丁目": { A:[298,305], B:[305,315] },
+                  "新富町":     { A:[322,329], B:[329,337] },
+                  "月島":       { A:[337,344], B:[344,353] },
+                  "豊洲":       { A:[353,359], B:[359,368] }, // 1番線 たんとんとん / 3番線 フラワートレイン
+                  "辰巳":       { A:[374,382], B:[382,391] },
+                  "新木場":     { A:[391,400], B:[391,400] }  // 2番線 明日はきっと
+                }
+              },
               stations: [
                 { jp:"和光市", kana:"わこうし", ro:"WAKOSHI", transfer:[ {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"副都心線", kana:"ふくとしんせん"} ] },
                 { jp:"地下鉄成増", kana:"ちかてつなります", ro:"CHIKATETSU-NARIMASU", transfer:["—"] },
@@ -551,6 +628,116 @@
       }catch(_e){}
     }
 
+    // ====== 駅メロ（YouTube IFrame Player API） ======
+    // 路線データに melody がある場合だけ、YouTube動画の該当区間を再生する。
+    // 使えない時（オフライン・API未読込・iOSで未許可）は共通の発車音で代用する。
+    const melodyCard = document.getElementById("melodyCard");
+    const melodyNow = document.getElementById("melodyNow");
+    const melodyHint = document.getElementById("melodyHint");
+    const melodyCredit = document.getElementById("melodyCredit");
+    let ytPlayer = null;
+    let ytReady = false;
+    let ytApiRequested = false;
+    let melodyCheckTimer = null;
+    let melodyRequested = false; // 一度でも再生を指示したら、初期の頭出し(cue)で上書きしない
+
+    function ensureYouTubeApi(){
+      if(ytApiRequested) return;
+      ytApiRequested = true;
+      window.onYouTubeIframeAPIReady = () => {
+        ytPlayer = new YT.Player("ytPlayer", {
+          width: "100%",
+          height: "100%",
+          playerVars: { playsinline: 1, rel: 0, controls: 1, modestbranding: 1 },
+          events: {
+            onReady: () => {
+              ytReady = true;
+              if(currentLine && currentLine.melody && !melodyRequested){
+                const first = firstClip(currentLine.melody);
+                ytPlayer.cueVideoById({ videoId: currentLine.melody.videoId, startSeconds: first[0], endSeconds: first[1] });
+              }
+            },
+            onStateChange: (e) => {
+              // 再生が始まったら（=iOSでも鳴らせる状態になったら）ヒントを消す
+              if(e.data === YT.PlayerState.PLAYING) melodyHint.classList.remove("on");
+            }
+          }
+        });
+      };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = () => { ytApiRequested = false; }; // オフライン時は次回また試す
+      document.head.appendChild(s);
+    }
+
+    function firstClip(melody){
+      const k = Object.keys(melody.clips)[0];
+      return melody.clips[k].A;
+    }
+
+    function updateMelodyCard(){
+      const m = currentLine && currentLine.melody;
+      melodyCard.classList.toggle("on", !!m);
+      melodyHint.classList.remove("on");
+      if(!m) {
+        if(ytReady) ytPlayer.stopVideo();
+        return;
+      }
+      ensureYouTubeApi();
+      melodyNow.textContent = "駅メロ";
+      melodyCredit.innerHTML = "";
+      const a = document.createElement("a");
+      a.href = `https://www.youtube.com/watch?v=${m.videoId}`;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = `${m.title}（${m.channel}）`;
+      melodyCredit.append("音源: YouTube ", a);
+      if(ytReady){
+        const first = firstClip(m);
+        ytPlayer.cueVideoById({ videoId: m.videoId, startSeconds: first[0], endSeconds: first[1] });
+      }
+    }
+
+    // 表示中の駅のメロディを、今の進行方向で鳴らす
+    function playStationSound(){
+      const m = currentLine && currentLine.melody;
+      const st = currentStations[idx];
+      const clipSet = m && m.clips[st.jp];
+      if(!clipSet){ playDepartSound(); return; }
+
+      // 終点では、次に走り出す方向（=折り返し方向）のメロディにする
+      let back = reversed;
+      if(!currentLine.loop){
+        if(!back && idx === currentStations.length - 1) back = true;
+        else if(back && idx === 0) back = false;
+      }
+      const clip = back ? clipSet.B : clipSet.A;
+      melodyNow.textContent = `${st.jp}駅（${back ? backwardTerminal().jp : forwardTerminal().jp}方面）`;
+
+      if(!ytReady){ ensureYouTubeApi(); playDepartSound(); return; }
+
+      const load = () => ytPlayer.loadVideoById({ videoId: m.videoId, startSeconds: clip[0], endSeconds: clip[1] });
+      load();
+      melodyRequested = true;
+
+      // 読み込み直後などで始まらなければ1回だけやり直す。
+      // それでもダメ（iOSで自動再生が拒否された等）なら、ヒントを出して発車音で代用
+      const isGoing = () => {
+        const s = ytPlayer.getPlayerState();
+        return s === YT.PlayerState.PLAYING || s === YT.PlayerState.BUFFERING || s === YT.PlayerState.ENDED;
+      };
+      clearTimeout(melodyCheckTimer);
+      melodyCheckTimer = setTimeout(() => {
+        if(isGoing()) return;
+        load();
+        melodyCheckTimer = setTimeout(() => {
+          if(isGoing()) return;
+          melodyHint.classList.add("on");
+          playDepartSound();
+        }, 2000);
+      }, 2000);
+    }
+
     function isDash(x){
       return x === "—" || x === "-" || x === "ー";
     }
@@ -594,6 +781,7 @@
       dirToggle.checked = false;
 
       render();
+      updateMelodyCard();
     }
 
     function forwardTerminal(){ return currentStations[currentStations.length - 1]; }
@@ -680,19 +868,23 @@
       idx = n;
     }
 
+    // 駅に着いたら、その駅の発車メロディ（なければ共通の発車音）を鳴らす
     function next(){
-      playDepartSound();
       step();
       render();
+      playStationSound();
     }
 
     function random(){
-      playDepartSound();
       let n = Math.floor(Math.random() * currentStations.length);
       if (n === idx) n = (n + 1) % currentStations.length;
       idx = n;
       render();
+      playStationSound();
     }
+
+    // 駅名をタップすると、もう一度鳴らす
+    document.querySelector(".stationname").addEventListener("click", playStationSound);
 
     document.getElementById("nextBtn").addEventListener("click", next);
     document.getElementById("randomBtn").addEventListener("click", random);
