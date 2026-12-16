@@ -173,7 +173,7 @@ masterData = {
 
 - `manifest.webmanifest` — アプリ名「多路線 駅看板」、`display: standalone`、
   背景色/テーマカラー、Base64埋め込みのプレースホルダーアイコン
-- `sw.js` — Cache名 `multiline-sign-v2`（駅メロ追加時に v1→v2）。キャッシュ対象は実在するファイルのみ
+- `sw.js` — Cache名 `multiline-sign-v3`。ページ本体（navigate）はネット優先・オフライン時のみキャッシュ、その他はキャッシュ優先。`skipWaiting`/`clients.claim` で新版を即時有効化。画面下のフッターに `ver N` を表示しており、更新時は CACHE と合わせて上げる。キャッシュ対象は実在するファイルのみ
   （`index.html`, `manifest.webmanifest`, `sw.js`, `sounds/depart.mp3`）。
   ※元の `trainapli/sw.js` には実在しない駅別音声ファイル（`tokyo.mp3`等）が
   キャッシュリストに含まれており、`cache.addAll()` が失敗しうる潜在バグが
