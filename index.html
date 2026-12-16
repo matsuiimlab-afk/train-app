@@ -267,40 +267,43 @@
       user-select:none;
     }
     .toggle input{ width:18px; height:18px; }
-    /* ===== 駅メロ（YouTube埋め込み） ===== */
-    .melody{
-      display:none;
+    /* ===== どこでも駅メロ（路線ページを埋め込み、該当駅の位置へスクロール） ===== */
+    .ekimero{
       background: var(--panel);
       border:1px solid rgba(255,255,255,.08);
       border-radius:16px;
-      padding:12px;
+      padding:10px 10px 8px;
       box-shadow: var(--shadow);
     }
-    .melody.on{ display:block; }
-    .melody-head{
-      display:flex; align-items:center; justify-content:space-between;
-      gap:8px; margin-bottom:8px; font-size:14px; font-weight:700;
+    .ekimero-head{
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      margin:0 2px 8px; font-size:14px; font-weight:700;
     }
-    .melody-title{ color: var(--text); }
-    .melody-title .note{ color: var(--line-color); margin-right:4px; }
-    .melody-hint{
-      display:none;
-      font-size:13px; font-weight:700;
-      color:#1b1b1b;
-      background: color-mix(in srgb, var(--line-color) 80%, white);
-      border-radius:10px; padding:8px 10px; margin-bottom:8px; text-align:center;
+    .ekimero-head .note{ color: var(--line-color); margin-right:4px; }
+    .ekimero-head a{ color: var(--muted); font-size:12px; font-weight:400; white-space:nowrap; }
+    .ekimero-scroll{
+      position:relative;
+      height: 55svh; min-height:320px;
+      overflow-y:auto; overflow-x:hidden;
+      -webkit-overflow-scrolling: touch;
+      border-radius:12px; background:#fff;
     }
-    .melody-hint.on{ display:block; }
-    .melody-player{
-      width:100%; max-width:360px; margin:0 auto;
-      aspect-ratio: 16 / 9; min-height:200px;
-      border-radius:10px; overflow:hidden; background:#000;
+    .ekimero-canvas{ position:relative; transform-origin: 0 0; }
+    .ekimero-canvas iframe{ display:block; border:0; background:#fff; }
+    .ekimero-mark{
+      position:absolute; left:2px; right:2px;
+      border:4px solid var(--line-color);
+      border-radius:12px;
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--line-color) 30%, transparent);
+      pointer-events:none;
+      transition: top .35s ease, height .35s ease;
     }
-    .melody-player iframe{ width:100%; height:100%; border:0; display:block; }
-    .melody-credit{
-      margin-top:6px; font-size:11px; color: var(--muted); text-align:center;
+    .ekimero-note{ margin:6px 2px 0; font-size:11px; color: var(--muted); }
+    .ekimero-offline{
+      display:none; padding:24px 12px; text-align:center; color:#333; font-size:14px;
     }
-    .melody-credit a{ color: var(--muted); }
+    .ekimero.offline .ekimero-offline{ display:block; }
+    .ekimero.offline .ekimero-canvas{ display:none; }
 
     .footer{
       color: rgba(255,255,255,.35);
@@ -355,16 +358,23 @@
       </label>
     </div>
 
-    <div class="melody" id="melodyCard">
-      <div class="melody-head">
-        <div class="melody-title"><span class="note">♪</span><span id="melodyNow">駅メロ</span></div>
+    <!-- どこでも駅メロ（ekimero.com）の路線ページ。表示中の駅の位置までスクロールして枠で示す -->
+    <div class="ekimero" id="ekimero">
+      <div class="ekimero-head">
+        <div><span class="note">♪</span><span id="ekimeroTitle">駅メロ</span></div>
+        <a id="ekimeroLink" href="https://ekimero.com/" target="_blank" rel="noopener">サイトで開く ↗</a>
       </div>
-      <div class="melody-hint" id="melodyHint">はじめに ▶ を1回タップしてね</div>
-      <div class="melody-player"><div id="ytPlayer"></div></div>
-      <div class="melody-credit" id="melodyCredit"></div>
+      <div class="ekimero-scroll" id="ekimeroScroll">
+        <div class="ekimero-canvas" id="ekimeroCanvas">
+          <iframe id="ekimeroFrame" title="どこでも駅メロ" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          <div class="ekimero-mark" id="ekimeroMark"></div>
+        </div>
+        <div class="ekimero-offline">駅メロを聴くにはインターネット接続が必要です</div>
+      </div>
+      <div class="ekimero-note">表示: <a href="https://ekimero.com/" target="_blank" rel="noopener" style="color:inherit">どこでも駅メロ</a>（枠の中の ▶ を押すと駅メロが鳴ります）</div>
     </div>
 
-    <div class="footer">オフライン対応 / ホーム画面に追加できます（音はボタン押下で再生）<br>ver 3（駅メロ対応）</div>
+    <div class="footer">オフライン対応 / ホーム画面に追加できます（駅メロはネット接続時）<br>ver 6（どこでも駅メロ表示）</div>
   </div>
 
   <script>
@@ -511,6 +521,7 @@
                 { jp:"西新宿", kana:"にししんじゅく", ro:"NISHI-SHINJUKU", transfer:["—"] },
                 { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"小田急線", kana:"おだきゅうせん"}, {name:"京王線", kana:"けいおうせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"大江戸線", kana:"おおえどせん"} ] },
                 { jp:"新宿三丁目", kana:"しんじゅくさんちょうめ", ro:"SHINJUKU-SANCHOME", transfer:[ {name:"副都心線", kana:"ふくとしんせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"} ] },
+                { jp:"新宿御苑前", kana:"しんじゅくぎょえんまえ", ro:"SHINJUKU-GYOEMMAE", transfer:["—"] },
                 { jp:"四谷三丁目", kana:"よつやさんちょうめ", ro:"YOTSUYA-SANCHOME", transfer:["—"] },
                 { jp:"四ツ谷", kana:"よつや", ro:"YOTSUYA", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"南北線", kana:"なんぼくせん"} ] },
                 { jp:"赤坂見附", kana:"あかさかみつけ", ro:"AKASAKA-MITSUKE", transfer:[ {name:"銀座線", kana:"ぎんざせん"} ] },
@@ -532,39 +543,6 @@
               name: "有楽町線",
               color: "#c1a470",
               loop: false,
-              // 駅メロ: YouTube動画の該当区間（秒）を埋め込みプレーヤーで再生する。
-              // A = 配列の末尾方向（新木場方面）, B = 先頭方向（和光市方面）。値は [開始, 終了]。
-              melody: {
-                videoId: "3AmPIM1ic_o",
-                title: "東京メトロ有楽町線 発車メロディー集",
-                channel: "駅メロ電車チャンネル",
-                clips: {
-                  "和光市":     { A:[15,22],   B:[15,22] },   // 3番線 ベル
-                  "地下鉄成増": { A:[22,30],   B:[30,38] },
-                  "地下鉄赤塚": { A:[38,45],   B:[45,54] },
-                  "平和台":     { A:[54,61],   B:[61,69] },
-                  "氷川台":     { A:[69,76],   B:[76,84] },
-                  "小竹向原":   { A:[84,91],   B:[100,108] }, // A:1番線 オーバーフロー / B:3番線 キャロット
-                  "千川":       { A:[117,124], B:[124,131] },
-                  "要町":       { A:[131,138], B:[138,146] },
-                  "池袋":       { A:[146,154], B:[154,162] }, // 3番線 bright / 4番線 OK!
-                  "東池袋":     { A:[162,169], B:[169,178] },
-                  "護国寺":     { A:[178,185], B:[185,193] },
-                  "江戸川橋":   { A:[193,200], B:[200,208] },
-                  "飯田橋":     { A:[208,215], B:[215,223] },
-                  "市ケ谷":     { A:[223,229], B:[229,237] },
-                  "麹町":       { A:[237,245], B:[245,252] },
-                  "永田町":     { A:[252,259], B:[259,266] },
-                  "桜田門":     { A:[266,273], B:[273,282] },
-                  "有楽町":     { A:[282,291], B:[291,298] },
-                  "銀座一丁目": { A:[298,305], B:[305,315] },
-                  "新富町":     { A:[322,329], B:[329,337] },
-                  "月島":       { A:[337,344], B:[344,353] },
-                  "豊洲":       { A:[353,359], B:[359,368] }, // 1番線 たんとんとん / 3番線 フラワートレイン
-                  "辰巳":       { A:[374,382], B:[382,391] },
-                  "新木場":     { A:[391,400], B:[391,400] }  // 2番線 明日はきっと
-                }
-              },
               stations: [
                 { jp:"和光市", kana:"わこうし", ro:"WAKOSHI", transfer:[ {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"副都心線", kana:"ふくとしんせん"} ] },
                 { jp:"地下鉄成増", kana:"ちかてつなります", ro:"CHIKATETSU-NARIMASU", transfer:["—"] },
@@ -597,6 +575,22 @@
       ]
     };
 
+    // どこでも駅メロ: 路線ページ名と、幅390pxで表示した時の各駅ブロックの [縦位置, 高さ](px)・ページ全体の高さ。
+    // サイトのレイアウトが変わったら tools/measure_ekimero.py で測り直す。
+    const EKIMERO_WIDTH = 390;
+    const ekimeroData = {
+      "山手線": { page:"山手線", height:4584,
+        pos:{ "東京":[273,128], "神田":[401,128], "秋葉原":[528,128], "御徒町":[656,128], "上野":[783,128], "鶯谷":[911,130], "日暮里":[1040,130], "西日暮里":[1170,128], "田端":[1297,128], "駒込":[1425,130], "巣鴨":[1554,128], "大塚":[1682,128], "池袋":[1809,208], "目白":[2017,128], "高田馬場":[2144,130], "新大久保":[2274,128], "新宿":[2401,128], "代々木":[2529,128], "原宿":[2656,128], "渋谷":[2784,128], "恵比寿":[2911,130], "目黒":[3041,128], "五反田":[3168,128], "大崎":[3296,208], "品川":[3503,128], "高輪ゲートウェイ":[3631,128], "田町":[3758,128], "浜松町":[3886,128], "新橋":[4013,128], "有楽町":[4141,128] } },
+      "中央線": { page:"中央快速線", height:4399,
+        pos:{ "東京":[273,128], "神田":[401,128], "御茶ノ水":[528,128], "四ツ谷":[656,128], "新宿":[783,208], "中野":[991,168], "高円寺":[1158,128], "阿佐ケ谷":[1286,130], "荻窪":[1415,128], "西荻窪":[1543,128], "吉祥寺":[1670,128], "三鷹":[1798,214], "武蔵境":[2011,128], "東小金井":[2139,168], "武蔵小金井":[2306,212], "国分寺":[2518,214], "西国分寺":[2731,130], "国立":[2861,168], "立川":[3028,208], "日野":[3236,128], "豊田":[3363,214], "八王子":[3577,172], "西八王子":[3748,128], "高尾":[3876,208] } },
+      "銀座線": { page:"銀座線", height:3148,
+        pos:{ "渋谷":[242,130], "表参道":[372,130], "外苑前":[501,130], "青山一丁目":[631,130], "赤坂見附":[760,130], "溜池山王":[890,130], "虎ノ門":[1019,130], "新橋":[1149,130], "銀座":[1278,130], "京橋":[1408,130], "日本橋":[1537,130], "三越前":[1667,130], "神田":[1796,130], "末広町":[1926,130], "上野広小路":[2055,130], "上野":[2185,130], "稲荷町":[2314,130], "田原町":[2444,130], "浅草":[2573,130] } },
+      "丸ノ内線": { page:"丸ノ内線", height:4308,
+        pos:{ "池袋":[242,130], "新大塚":[372,130], "茗荷谷":[501,40], "後楽園":[541,130], "本郷三丁目":[670,130], "御茶ノ水":[800,130], "淡路町":[929,130], "大手町":[1059,130], "東京":[1188,130], "銀座":[1318,130], "霞ケ関":[1447,130], "国会議事堂前":[1577,130], "赤坂見附":[1706,130], "四ツ谷":[1836,130], "四谷三丁目":[1965,130], "新宿御苑前":[2095,130], "新宿三丁目":[2224,130], "新宿":[2354,130], "西新宿":[2483,130], "中野坂上":[2613,214], "新中野":[2826,130], "東高円寺":[2956,130], "新高円寺":[3085,130], "南阿佐ケ谷":[3215,130], "荻窪":[3344,130], "中野新橋":[3474,130], "中野富士見町":[3603,130], "方南町":[3733,130] } },
+      "有楽町線": { page:"有楽町線", height:3838,
+        pos:{ "和光市":[242,130], "地下鉄成増":[372,130], "地下鉄赤塚":[501,130], "平和台":[631,130], "氷川台":[760,130], "小竹向原":[890,214], "千川":[1103,130], "要町":[1233,130], "池袋":[1362,130], "東池袋":[1492,130], "護国寺":[1621,130], "江戸川橋":[1751,130], "飯田橋":[1880,130], "市ケ谷":[2010,130], "麹町":[2139,130], "永田町":[2269,130], "桜田門":[2398,130], "有楽町":[2528,130], "銀座一丁目":[2657,130], "新富町":[2787,130], "月島":[2916,130], "豊洲":[3046,130], "辰巳":[3175,130], "新木場":[3305,88] } }
+    };
+
     let currentStations = [];
     let currentLine = null;
     let currentOperator = null;
@@ -616,127 +610,64 @@
     const themeColorMeta = document.getElementById("themeColorMeta");
     const lineSelect = document.getElementById("lineSelect");
 
-    // ====== 発車音（共通） ======
-    const genericSound = new Audio("./sounds/depart.mp3");
-    genericSound.volume = 0.6;
+    // ====== どこでも駅メロ（路線ページを埋め込み） ======
+    // 他サイトのページは中から操作できないため、ページを固定幅(390px)・全高で表示し、
+    // 外側の枠(ekimeroScroll)ごとスクロールして該当駅の位置を見せる。
+    const ekimeroEl = document.getElementById("ekimero");
+    const ekimeroScroll = document.getElementById("ekimeroScroll");
+    const ekimeroCanvas = document.getElementById("ekimeroCanvas");
+    const ekimeroFrame = document.getElementById("ekimeroFrame");
+    const ekimeroMark = document.getElementById("ekimeroMark");
+    const ekimeroTitle = document.getElementById("ekimeroTitle");
+    const ekimeroLink = document.getElementById("ekimeroLink");
+    const EKIMERO_EXTRA = 800; // サイト側で内容が増えても下が切れないよう余裕を持たせる
+    let ekimeroPage = null;
 
-    function playDepartSound(){
-      try{
-        genericSound.currentTime = 0;
-        // iOSはユーザー操作がトリガーでないと弾く場合あり → catchで握りつぶし
-        genericSound.play().catch(()=>{});
-      }catch(_e){}
+    function ekimeroScale(){
+      return ekimeroScroll.clientWidth / EKIMERO_WIDTH;
     }
 
-    // ====== 駅メロ（YouTube IFrame Player API） ======
-    // 路線データに melody がある場合だけ、YouTube動画の該当区間を再生する。
-    // 使えない時（オフライン・API未読込・iOSで未許可）は共通の発車音で代用する。
-    const melodyCard = document.getElementById("melodyCard");
-    const melodyNow = document.getElementById("melodyNow");
-    const melodyHint = document.getElementById("melodyHint");
-    const melodyCredit = document.getElementById("melodyCredit");
-    let ytPlayer = null;
-    let ytReady = false;
-    let ytApiRequested = false;
-    let melodyCheckTimer = null;
-    let melodyRequested = false; // 一度でも再生を指示したら、初期の頭出し(cue)で上書きしない
-
-    function ensureYouTubeApi(){
-      if(ytApiRequested) return;
-      ytApiRequested = true;
-      window.onYouTubeIframeAPIReady = () => {
-        ytPlayer = new YT.Player("ytPlayer", {
-          width: "100%",
-          height: "100%",
-          playerVars: { playsinline: 1, rel: 0, controls: 1, modestbranding: 1 },
-          events: {
-            onReady: () => {
-              ytReady = true;
-              if(currentLine && currentLine.melody && !melodyRequested){
-                const first = firstClip(currentLine.melody);
-                ytPlayer.cueVideoById({ videoId: currentLine.melody.videoId, startSeconds: first[0], endSeconds: first[1] });
-              }
-            },
-            onStateChange: (e) => {
-              // 再生が始まったら（=iOSでも鳴らせる状態になったら）ヒントを消す
-              if(e.data === YT.PlayerState.PLAYING) melodyHint.classList.remove("on");
-            }
-          }
-        });
-      };
-      const s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      s.onerror = () => { ytApiRequested = false; }; // オフライン時は次回また試す
-      document.head.appendChild(s);
+    function layoutEkimero(){
+      const d = ekimeroData[currentLine.name];
+      if(!d) return;
+      const sc = ekimeroScale();
+      const h = d.height + EKIMERO_EXTRA;
+      ekimeroFrame.style.width = EKIMERO_WIDTH + "px";
+      ekimeroFrame.style.height = h + "px";
+      ekimeroCanvas.style.width = EKIMERO_WIDTH + "px";
+      ekimeroCanvas.style.transform = `scale(${sc})`;
+      // transformは見た目だけなので、スクロール量の計算用に外側の高さを合わせる
+      ekimeroCanvas.style.marginBottom = (h * sc - h) + "px";
     }
 
-    function firstClip(melody){
-      const k = Object.keys(melody.clips)[0];
-      return melody.clips[k].A;
-    }
-
-    function updateMelodyCard(){
-      const m = currentLine && currentLine.melody;
-      melodyCard.classList.toggle("on", !!m);
-      melodyHint.classList.remove("on");
-      if(!m) {
-        if(ytReady) ytPlayer.stopVideo();
-        return;
+    function updateEkimero(smooth){
+      const d = ekimeroData[currentLine.name];
+      ekimeroEl.style.display = d ? "" : "none";
+      if(!d) return;
+      ekimeroEl.classList.toggle("offline", !navigator.onLine);
+      const url = `https://ekimero.com/lines/${encodeURIComponent(d.page)}/`;
+      if(ekimeroPage !== d.page){
+        ekimeroPage = d.page;
+        ekimeroFrame.src = url;
+        ekimeroLink.href = url;
+        ekimeroTitle.textContent = `${currentLine.name}の駅メロ`;
+        smooth = false;
       }
-      ensureYouTubeApi();
-      melodyNow.textContent = "駅メロ";
-      melodyCredit.innerHTML = "";
-      const a = document.createElement("a");
-      a.href = `https://www.youtube.com/watch?v=${m.videoId}`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.textContent = `${m.title}（${m.channel}）`;
-      melodyCredit.append("音源: YouTube ", a);
-      if(ytReady){
-        const first = firstClip(m);
-        ytPlayer.cueVideoById({ videoId: m.videoId, startSeconds: first[0], endSeconds: first[1] });
-      }
+      layoutEkimero();
+      // 該当駅のブロックを枠で囲み、その位置までスクロール
+      const hit = d.pos[currentStations[idx].jp];
+      if(!hit){ ekimeroMark.style.display = "none"; return; }
+      const [top, height] = hit;
+      ekimeroMark.style.display = "";
+      ekimeroMark.style.top = (top - 6) + "px";
+      ekimeroMark.style.height = (height + 4) + "px";
+      const sc = ekimeroScale();
+      ekimeroScroll.scrollTo({ top: Math.max(0, (top - 14) * sc), behavior: smooth ? "smooth" : "auto" });
     }
 
-    // 表示中の駅のメロディを、今の進行方向で鳴らす
-    function playStationSound(){
-      const m = currentLine && currentLine.melody;
-      const st = currentStations[idx];
-      const clipSet = m && m.clips[st.jp];
-      if(!clipSet){ playDepartSound(); return; }
-
-      // 終点では、次に走り出す方向（=折り返し方向）のメロディにする
-      let back = reversed;
-      if(!currentLine.loop){
-        if(!back && idx === currentStations.length - 1) back = true;
-        else if(back && idx === 0) back = false;
-      }
-      const clip = back ? clipSet.B : clipSet.A;
-      melodyNow.textContent = `${st.jp}駅（${back ? backwardTerminal().jp : forwardTerminal().jp}方面）`;
-
-      if(!ytReady){ ensureYouTubeApi(); playDepartSound(); return; }
-
-      const load = () => ytPlayer.loadVideoById({ videoId: m.videoId, startSeconds: clip[0], endSeconds: clip[1] });
-      load();
-      melodyRequested = true;
-
-      // 読み込み直後などで始まらなければ1回だけやり直す。
-      // それでもダメ（iOSで自動再生が拒否された等）なら、ヒントを出して発車音で代用
-      const isGoing = () => {
-        const s = ytPlayer.getPlayerState();
-        return s === YT.PlayerState.PLAYING || s === YT.PlayerState.BUFFERING || s === YT.PlayerState.ENDED;
-      };
-      clearTimeout(melodyCheckTimer);
-      melodyCheckTimer = setTimeout(() => {
-        if(isGoing()) return;
-        load();
-        melodyCheckTimer = setTimeout(() => {
-          if(isGoing()) return;
-          melodyHint.classList.add("on");
-          playDepartSound();
-        }, 2000);
-      }, 2000);
-    }
+    window.addEventListener("resize", () => currentLine && updateEkimero(false));
+    window.addEventListener("online", () => currentLine && updateEkimero(false));
+    window.addEventListener("offline", () => currentLine && updateEkimero(false));
 
     function isDash(x){
       return x === "—" || x === "-" || x === "ー";
@@ -781,7 +712,6 @@
       dirToggle.checked = false;
 
       render();
-      updateMelodyCard();
     }
 
     function forwardTerminal(){ return currentStations[currentStations.length - 1]; }
@@ -849,6 +779,9 @@
         badge.textContent = label;
         dirText.textContent = label;
       }
+
+      // どこでも駅メロの枠を、表示中の駅の位置へ
+      updateEkimero(true);
     }
 
     function step(){
@@ -868,11 +801,10 @@
       idx = n;
     }
 
-    // 駅に着いたら、その駅の発車メロディ（なければ共通の発車音）を鳴らす
+    // 「次の駅」「ランダム」は駅を進めるだけ（駅メロは下のどこでも駅メロの枠で鳴らす）
     function next(){
       step();
       render();
-      playStationSound();
     }
 
     function random(){
@@ -880,11 +812,7 @@
       if (n === idx) n = (n + 1) % currentStations.length;
       idx = n;
       render();
-      playStationSound();
     }
-
-    // 駅名をタップすると、もう一度鳴らす
-    document.querySelector(".stationname").addEventListener("click", playStationSound);
 
     document.getElementById("nextBtn").addEventListener("click", next);
     document.getElementById("randomBtn").addEventListener("click", random);
