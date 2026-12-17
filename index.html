@@ -280,10 +280,31 @@
       margin:0 2px 8px; font-size:14px; font-weight:700;
     }
     .ekimero-head .note{ color: var(--line-color); margin-right:4px; }
-    .ekimero-head a{ color: var(--muted); font-size:12px; font-weight:400; white-space:nowrap; }
+    .ekimero-back{
+      flex:none;
+      font: inherit; font-size:13px; font-weight:700;
+      padding:7px 12px; border-radius:999px; cursor:pointer;
+      color: var(--text);
+      border:1px solid color-mix(in srgb, var(--line-color) 55%, transparent);
+      background: color-mix(in srgb, var(--line-color) 14%, transparent);
+      white-space:nowrap;
+    }
+    .ekimero-back:active{ transform: scale(.96); }
+    /* 別のページへ移動してしまった時は目立たせる */
+    .ekimero-back.away{
+      color:#111;
+      background: var(--line-color);
+      border-color: var(--line-color);
+      animation: ekimeroPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes ekimeroPulse{
+      0%,100%{ box-shadow: 0 0 0 0 color-mix(in srgb, var(--line-color) 60%, transparent); }
+      50%{ box-shadow: 0 0 0 6px color-mix(in srgb, var(--line-color) 0%, transparent); }
+    }
+    .ekimero-note a{ color: inherit; }
     .ekimero-scroll{
       position:relative;
-      height: 55svh; min-height:320px;
+      height: 28svh; min-height:220px;
       overflow-y:auto; overflow-x:hidden;
       -webkit-overflow-scrolling: touch;
       border-radius:12px; background:#fff;
@@ -362,7 +383,7 @@
     <div class="ekimero" id="ekimero">
       <div class="ekimero-head">
         <div><span class="note">♪</span><span id="ekimeroTitle">駅メロ</span></div>
-        <a id="ekimeroLink" href="https://ekimero.com/" target="_blank" rel="noopener">サイトで開く ↗</a>
+        <button class="ekimero-back" id="ekimeroBack" type="button">↩ <span id="ekimeroBackName">この駅</span>に戻る</button>
       </div>
       <div class="ekimero-scroll" id="ekimeroScroll">
         <div class="ekimero-canvas" id="ekimeroCanvas">
@@ -371,10 +392,10 @@
         </div>
         <div class="ekimero-offline">駅メロを聴くにはインターネット接続が必要です</div>
       </div>
-      <div class="ekimero-note">表示: <a href="https://ekimero.com/" target="_blank" rel="noopener" style="color:inherit">どこでも駅メロ</a>（枠の中の ▶ を押すと駅メロが鳴ります）</div>
+      <div class="ekimero-note">表示: <a href="https://ekimero.com/" target="_blank" rel="noopener">どこでも駅メロ</a>（枠の中の ▶ で駅メロが鳴ります）・<a id="ekimeroLink" href="https://ekimero.com/" target="_blank" rel="noopener">サイトで開く ↗</a></div>
     </div>
 
-    <div class="footer">オフライン対応 / ホーム画面に追加できます（駅メロはネット接続時）<br>ver 6（どこでも駅メロ表示）</div>
+    <div class="footer">オフライン対応 / ホーム画面に追加できます（駅メロはネット接続時）<br>ver 7（どこでも駅メロ表示）</div>
   </div>
 
   <script>
@@ -620,6 +641,9 @@
     const ekimeroMark = document.getElementById("ekimeroMark");
     const ekimeroTitle = document.getElementById("ekimeroTitle");
     const ekimeroLink = document.getElementById("ekimeroLink");
+    const ekimeroBack = document.getElementById("ekimeroBack");
+    const ekimeroBackName = document.getElementById("ekimeroBackName");
+    let ekimeroExpectLoad = false; // アプリ側で src を設定した直後の読み込みかどうか
     const EKIMERO_EXTRA = 800; // サイト側で内容が増えても下が切れないよう余裕を持たせる
     let ekimeroPage = null;
 
@@ -646,15 +670,21 @@
       if(!d) return;
       ekimeroEl.classList.toggle("offline", !navigator.onLine);
       const url = `https://ekimero.com/lines/${encodeURIComponent(d.page)}/`;
+      // 別ページに移動したまま駅を進めた時は、路線ページに戻す
+      if(ekimeroPage === d.page && smooth && ekimeroBack.classList.contains("away")){
+        loadEkimeroPage(url);
+        smooth = false;
+      }
       if(ekimeroPage !== d.page){
         ekimeroPage = d.page;
-        ekimeroFrame.src = url;
+        loadEkimeroPage(url);
         ekimeroLink.href = url;
         ekimeroTitle.textContent = `${currentLine.name}の駅メロ`;
         smooth = false;
       }
       layoutEkimero();
       // 該当駅のブロックを枠で囲み、その位置までスクロール
+      ekimeroBackName.textContent = `${currentStations[idx].jp}駅`;
       const hit = d.pos[currentStations[idx].jp];
       if(!hit){ ekimeroMark.style.display = "none"; return; }
       const [top, height] = hit;
@@ -664,6 +694,32 @@
       const sc = ekimeroScale();
       ekimeroScroll.scrollTo({ top: Math.max(0, (top - 14) * sc), behavior: smooth ? "smooth" : "auto" });
     }
+
+    function loadEkimeroPage(url){
+      ekimeroExpectLoad = true;
+      ekimeroBack.classList.remove("away");
+      ekimeroFrame.src = url;
+    }
+
+    // 埋め込みページの中でリンク（「詳細」「駅ページ」など）を押して別ページに移ると、
+    // アプリ側で設定していない読み込みが起きる → 「戻る」ボタンを目立たせる
+    ekimeroFrame.addEventListener("load", () => {
+      if(ekimeroExpectLoad){ ekimeroExpectLoad = false; return; }
+      // 移動先のページが見えるよう、枠を消して先頭までスクロール
+      ekimeroBack.classList.add("away");
+      ekimeroMark.style.display = "none";
+      ekimeroScroll.scrollTo({ top: 0 });
+    });
+
+    // 「↩ 〇〇に戻る」: 路線ページを読み込み直して、表示中の駅の位置に戻す
+    ekimeroBack.addEventListener("click", () => {
+      const d = currentLine && ekimeroData[currentLine.name];
+      if(!d) return;
+      if(ekimeroBack.classList.contains("away")){
+        loadEkimeroPage(`https://ekimero.com/lines/${encodeURIComponent(d.page)}/`);
+      }
+      updateEkimero(true);
+    });
 
     window.addEventListener("resize", () => currentLine && updateEkimero(false));
     window.addEventListener("online", () => currentLine && updateEkimero(false));
