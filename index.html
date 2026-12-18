@@ -280,6 +280,7 @@
       margin:0 2px 8px; font-size:14px; font-weight:700;
     }
     .ekimero-head .note{ color: var(--line-color); margin-right:4px; }
+    .ekimero-head > div{ min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ekimero-back{
       flex:none;
       font: inherit; font-size:13px; font-weight:700;
@@ -395,7 +396,7 @@
       <div class="ekimero-note">表示: <a href="https://ekimero.com/" target="_blank" rel="noopener">どこでも駅メロ</a>（枠の中の ▶ で駅メロが鳴ります）・<a id="ekimeroLink" href="https://ekimero.com/" target="_blank" rel="noopener">サイトで開く ↗</a></div>
     </div>
 
-    <div class="footer">オフライン対応 / ホーム画面に追加できます（駅メロはネット接続時）<br>ver 8（東京メトロ全9路線）</div>
+    <div class="footer">オフライン対応 / ホーム画面に追加できます（駅メロはネット接続時）<br>ver 9（JR 京浜東北・総武各停・埼京・京葉を追加）</div>
   </div>
 
   <script>
@@ -495,6 +496,162 @@
                 { jp:"八王子", kana:"はちおうじ", ro:"HACHIOJI", transfer:[ {name:"横浜線", kana:"よこはません"}, {name:"京王線（京王八王子）", kana:"けいおうせん（けいおうはちおうじ）"} ] },
                 { jp:"西八王子", kana:"にしはちおうじ", ro:"NISHI-HACHIOJI", transfer:["—"] },
                 { jp:"高尾", kana:"たかお", ro:"TAKAO", transfer:[ {name:"京王高尾線", kana:"けいおうたかおせん"} ] }
+              ]
+            },
+            {
+              name: "京浜東北線",
+              color: "#00b2e5",
+              loop: false,
+              stations: [
+                { jp:"大宮", kana:"おおみや", ro:"OMIYA", transfer:[ {name:"埼京線", kana:"さいきょうせん"}, {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"東武アーバンパークライン", kana:"とうぶあーばんぱーくらいん"}, {name:"ニューシャトル", kana:"にゅーしゃとる"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"さいたま新都心", kana:"さいたましんとしん", ro:"SAITAMA-SHINTOSHIN", transfer:[ {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"} ] },
+                { jp:"与野", kana:"よの", ro:"YONO", transfer:["—"] },
+                { jp:"北浦和", kana:"きたうらわ", ro:"KITA-URAWA", transfer:["—"] },
+                { jp:"浦和", kana:"うらわ", ro:"URAWA", transfer:[ {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"} ] },
+                { jp:"南浦和", kana:"みなみうらわ", ro:"MINAMI-URAWA", transfer:[ {name:"武蔵野線", kana:"むさしのせん"} ] },
+                { jp:"蕨", kana:"わらび", ro:"WARABI", transfer:["—"] },
+                { jp:"西川口", kana:"にしかわぐち", ro:"NISHI-KAWAGUCHI", transfer:["—"] },
+                { jp:"川口", kana:"かわぐち", ro:"KAWAGUCHI", transfer:["—"] },
+                { jp:"赤羽", kana:"あかばね", ro:"AKABANE", transfer:[ {name:"埼京線", kana:"さいきょうせん"}, {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"} ] },
+                { jp:"東十条", kana:"ひがしじゅうじょう", ro:"HIGASHI-JUJO", transfer:["—"] },
+                { jp:"王子", kana:"おうじ", ro:"OJI", transfer:[ {name:"南北線", kana:"なんぼくせん"}, {name:"都電荒川線", kana:"とでんあらかわせん"} ] },
+                { jp:"上中里", kana:"かみなかざと", ro:"KAMI-NAKAZATO", transfer:["—"] },
+                { jp:"田端", kana:"たばた", ro:"TABATA", transfer:[ {name:"山手線", kana:"やまのてせん"} ] },
+                { jp:"西日暮里", kana:"にしにっぽり", ro:"NISHI-NIPPORI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"千代田線", kana:"ちよだせん"}, {name:"日暮里・舎人ライナー", kana:"にっぽり・とねりらいなー"} ] },
+                { jp:"日暮里", kana:"にっぽり", ro:"NIPPORI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"常磐線", kana:"じょうばんせん"}, {name:"京成線", kana:"けいせいせん"}, {name:"日暮里・舎人ライナー", kana:"にっぽり・とねりらいなー"} ] },
+                { jp:"鶯谷", kana:"うぐいすだに", ro:"UGUISUDANI", transfer:[ {name:"山手線", kana:"やまのてせん"} ] },
+                { jp:"上野", kana:"うえの", ro:"UENO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"銀座線", kana:"ぎんざせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"常磐線", kana:"じょうばんせん"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"御徒町", kana:"おかちまち", ro:"OKACHIMACHI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"銀座線", kana:"ぎんざせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"秋葉原", kana:"あきはばら", ro:"AKIHABARA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"総武線", kana:"そうぶせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"つくばエクスプレス", kana:"つくばえくすぷれす"} ] },
+                { jp:"神田", kana:"かんだ", ro:"KANDA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"銀座線", kana:"ぎんざせん"} ] },
+                { jp:"東京", kana:"とうきょう", ro:"TOKYO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"東海道線", kana:"とうかいどうせん"}, {name:"京葉線", kana:"けいようせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"有楽町", kana:"ゆうらくちょう", ro:"YURAKUCHO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"新橋", kana:"しんばし", ro:"SHIMBASHI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"東海道線", kana:"とうかいどうせん"}, {name:"銀座線", kana:"ぎんざせん"}, {name:"都営浅草線", kana:"とえいあさくさせん"}, {name:"ゆりかもめ", kana:"ゆりかもめ"} ] },
+                { jp:"浜松町", kana:"はままつちょう", ro:"HAMAMATSUCHO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"東京モノレール", kana:"とうきょうものれーる"}, {name:"都営浅草線", kana:"とえいあさくさせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"田町", kana:"たまち", ro:"TAMACHI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"都営浅草線", kana:"とえいあさくさせん"}, {name:"都営三田線", kana:"とえいみたせん"} ] },
+                { jp:"高輪ゲートウェイ", kana:"たかなわげーとうぇい", ro:"TAKANAWA GATEWAY", transfer:[ {name:"山手線", kana:"やまのてせん"} ] },
+                { jp:"品川", kana:"しながわ", ro:"SHINAGAWA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"東海道線", kana:"とうかいどうせん"}, {name:"横須賀線", kana:"よこすかせん"}, {name:"京急線", kana:"けいきゅうせん"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"大井町", kana:"おおいまち", ro:"OIMACHI", transfer:[ {name:"東急大井町線", kana:"とうきゅうおおいまちせん"}, {name:"りんかい線", kana:"りんかいせん"} ] },
+                { jp:"大森", kana:"おおもり", ro:"OMORI", transfer:["—"] },
+                { jp:"蒲田", kana:"かまた", ro:"KAMATA", transfer:[ {name:"東急池上線", kana:"とうきゅういけがみせん"}, {name:"東急多摩川線", kana:"とうきゅうたまがわせん"} ] },
+                { jp:"川崎", kana:"かわさき", ro:"KAWASAKI", transfer:[ {name:"東海道線", kana:"とうかいどうせん"}, {name:"南武線", kana:"なんぶせん"}, {name:"京急線", kana:"けいきゅうせん"} ] },
+                { jp:"鶴見", kana:"つるみ", ro:"TSURUMI", transfer:[ {name:"鶴見線", kana:"つるみせん"} ] },
+                { jp:"新子安", kana:"しんこやす", ro:"SHIN-KOYASU", transfer:[ {name:"京急線", kana:"けいきゅうせん"} ] },
+                { jp:"東神奈川", kana:"ひがしかながわ", ro:"HIGASHI-KANAGAWA", transfer:[ {name:"横浜線", kana:"よこはません"} ] },
+                { jp:"横浜", kana:"よこはま", ro:"YOKOHAMA", transfer:[ {name:"東海道線", kana:"とうかいどうせん"}, {name:"横須賀線", kana:"よこすかせん"}, {name:"東急東横線", kana:"とうきゅうとうよこせん"}, {name:"京急線", kana:"けいきゅうせん"}, {name:"相鉄線", kana:"そうてつせん"}, {name:"みなとみらい線", kana:"みなとみらいせん"}, {name:"横浜市営地下鉄", kana:"よこはましえいちかてつ"} ] },
+                { jp:"桜木町", kana:"さくらぎちょう", ro:"SAKURAGICHO", transfer:[ {name:"横浜市営地下鉄", kana:"よこはましえいちかてつ"} ] },
+                { jp:"関内", kana:"かんない", ro:"KANNAI", transfer:[ {name:"横浜市営地下鉄", kana:"よこはましえいちかてつ"} ] },
+                { jp:"石川町", kana:"いしかわちょう", ro:"ISHIKAWACHO", transfer:["—"] },
+                { jp:"山手", kana:"やまて", ro:"YAMATE", transfer:["—"] },
+                { jp:"根岸", kana:"ねぎし", ro:"NEGISHI", transfer:["—"] },
+                { jp:"磯子", kana:"いそご", ro:"ISOGO", transfer:["—"] },
+                { jp:"新杉田", kana:"しんすぎた", ro:"SHIN-SUGITA", transfer:[ {name:"シーサイドライン", kana:"しーさいどらいん"} ] },
+                { jp:"洋光台", kana:"ようこうだい", ro:"YOKODAI", transfer:["—"] },
+                { jp:"港南台", kana:"こうなんだい", ro:"KONANDAI", transfer:["—"] },
+                { jp:"本郷台", kana:"ほんごうだい", ro:"HONGODAI", transfer:["—"] },
+                { jp:"大船", kana:"おおふな", ro:"OFUNA", transfer:[ {name:"東海道線", kana:"とうかいどうせん"}, {name:"横須賀線", kana:"よこすかせん"}, {name:"湘南モノレール", kana:"しょうなんものれーる"} ] }
+              ]
+            },
+            {
+              name: "総武線（各駅停車）",
+              color: "#ffd400",
+              loop: false,
+              stations: [
+                { jp:"三鷹", kana:"みたか", ro:"MITAKA", transfer:[ {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"吉祥寺", kana:"きちじょうじ", ro:"KICHIJOJI", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"京王井の頭線", kana:"けいおういのかしらせん"} ] },
+                { jp:"西荻窪", kana:"にしおぎくぼ", ro:"NISHI-OGIKUBO", transfer:[ {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"荻窪", kana:"おぎくぼ", ro:"OGIKUBO", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"丸ノ内線", kana:"まるのうちせん"} ] },
+                { jp:"阿佐ケ谷", kana:"あさがや", ro:"ASAGAYA", transfer:[ {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"高円寺", kana:"こうえんじ", ro:"KOENJI", transfer:[ {name:"中央線", kana:"ちゅうおうせん"} ] },
+                { jp:"中野", kana:"なかの", ro:"NAKANO", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"東西線", kana:"とうざいせん"} ] },
+                { jp:"東中野", kana:"ひがしなかの", ro:"HIGASHI-NAKANO", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"大久保", kana:"おおくぼ", ro:"OKUBO", transfer:["—"] },
+                { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"埼京線", kana:"さいきょうせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"}, {name:"小田急線", kana:"おだきゅうせん"}, {name:"京王線", kana:"けいおうせん"} ] },
+                { jp:"代々木", kana:"よよぎ", ro:"YOYOGI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"千駄ケ谷", kana:"せんだがや", ro:"SENDAGAYA", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"信濃町", kana:"しなのまち", ro:"SHINANOMACHI", transfer:["—"] },
+                { jp:"四ツ谷", kana:"よつや", ro:"YOTSUYA", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"南北線", kana:"なんぼくせん"} ] },
+                { jp:"市ケ谷", kana:"いちがや", ro:"ICHIGAYA", transfer:[ {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"南北線", kana:"なんぼくせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"} ] },
+                { jp:"飯田橋", kana:"いいだばし", ro:"IIDABASHI", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"南北線", kana:"なんぼくせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"水道橋", kana:"すいどうばし", ro:"SUIDOBASHI", transfer:[ {name:"都営三田線", kana:"とえいみたせん"} ] },
+                { jp:"御茶ノ水", kana:"おちゃのみず", ro:"OCHANOMIZU", transfer:[ {name:"中央線", kana:"ちゅうおうせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"千代田線", kana:"ちよだせん"} ] },
+                { jp:"秋葉原", kana:"あきはばら", ro:"AKIHABARA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"京浜東北線", kana:"けいひんとうほくせん"}, {name:"日比谷線", kana:"ひびやせん"}, {name:"つくばエクスプレス", kana:"つくばえくすぷれす"} ] },
+                { jp:"浅草橋", kana:"あさくさばし", ro:"ASAKUSABASHI", transfer:[ {name:"都営浅草線", kana:"とえいあさくさせん"} ] },
+                { jp:"両国", kana:"りょうごく", ro:"RYOGOKU", transfer:[ {name:"都営大江戸線", kana:"とえいおおえどせん"} ] },
+                { jp:"錦糸町", kana:"きんしちょう", ro:"KINSHICHO", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"}, {name:"半蔵門線", kana:"はんぞうもんせん"} ] },
+                { jp:"亀戸", kana:"かめいど", ro:"KAMEIDO", transfer:[ {name:"東武亀戸線", kana:"とうぶかめいどせん"} ] },
+                { jp:"平井", kana:"ひらい", ro:"HIRAI", transfer:["—"] },
+                { jp:"新小岩", kana:"しんこいわ", ro:"SHIN-KOIWA", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"} ] },
+                { jp:"小岩", kana:"こいわ", ro:"KOIWA", transfer:["—"] },
+                { jp:"市川", kana:"いちかわ", ro:"ICHIKAWA", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"} ] },
+                { jp:"本八幡", kana:"もとやわた", ro:"MOTOYAWATA", transfer:[ {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"京成線", kana:"けいせいせん"} ] },
+                { jp:"下総中山", kana:"しもうさなかやま", ro:"SHIMOSA-NAKAYAMA", transfer:["—"] },
+                { jp:"西船橋", kana:"にしふなばし", ro:"NISHI-FUNABASHI", transfer:[ {name:"東西線", kana:"とうざいせん"}, {name:"武蔵野線", kana:"むさしのせん"}, {name:"京葉線", kana:"けいようせん"}, {name:"東葉高速線", kana:"とうようこうそくせん"} ] },
+                { jp:"船橋", kana:"ふなばし", ro:"FUNABASHI", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"}, {name:"東武アーバンパークライン", kana:"とうぶあーばんぱーくらいん"}, {name:"京成線", kana:"けいせいせん"} ] },
+                { jp:"東船橋", kana:"ひがしふなばし", ro:"HIGASHI-FUNABASHI", transfer:["—"] },
+                { jp:"津田沼", kana:"つだぬま", ro:"TSUDANUMA", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"}, {name:"京成松戸線", kana:"けいせいまつどせん"} ] },
+                { jp:"幕張本郷", kana:"まくはりほんごう", ro:"MAKUHARIHONGO", transfer:[ {name:"京成線", kana:"けいせいせん"} ] },
+                { jp:"幕張", kana:"まくはり", ro:"MAKUHARI", transfer:["—"] },
+                { jp:"新検見川", kana:"しんけみがわ", ro:"SHIN-KEMIGAWA", transfer:["—"] },
+                { jp:"稲毛", kana:"いなげ", ro:"INAGE", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"} ] },
+                { jp:"西千葉", kana:"にしちば", ro:"NISHI-CHIBA", transfer:["—"] },
+                { jp:"千葉", kana:"ちば", ro:"CHIBA", transfer:[ {name:"総武快速線", kana:"そうぶかいそくせん"}, {name:"外房線", kana:"そとぼうせん"}, {name:"内房線", kana:"うちぼうせん"}, {name:"京成線", kana:"けいせいせん"}, {name:"千葉都市モノレール", kana:"ちばとしものれーる"} ] }
+              ]
+            },
+            {
+              name: "埼京線",
+              color: "#00ac9a",
+              loop: false,
+              stations: [
+                { jp:"大崎", kana:"おおさき", ro:"OSAKI", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"}, {name:"りんかい線", kana:"りんかいせん"} ] },
+                { jp:"恵比寿", kana:"えびす", ro:"EBISU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"}, {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"渋谷", kana:"しぶや", ro:"SHIBUYA", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"銀座線", kana:"ぎんざせん"}, {name:"半蔵門線", kana:"はんぞうもんせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東急東横線", kana:"とうきゅうとうよこせん"}, {name:"東急田園都市線", kana:"とうきゅうでんえんとしせん"}, {name:"京王井の頭線", kana:"けいおういのかしらせん"} ] },
+                { jp:"新宿", kana:"しんじゅく", ro:"SHINJUKU", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"総武線", kana:"そうぶせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"都営新宿線", kana:"とえいしんじゅくせん"}, {name:"都営大江戸線", kana:"とえいおおえどせん"}, {name:"小田急線", kana:"おだきゅうせん"}, {name:"京王線", kana:"けいおうせん"} ] },
+                { jp:"池袋", kana:"いけぶくろ", ro:"IKEBUKURO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"副都心線", kana:"ふくとしんせん"}, {name:"東武東上線", kana:"とうぶとうじょうせん"}, {name:"西武池袋線", kana:"せいぶいけぶくろせん"} ] },
+                { jp:"板橋", kana:"いたばし", ro:"ITABASHI", transfer:[ {name:"都営三田線", kana:"とえいみたせん"} ] },
+                { jp:"十条", kana:"じゅうじょう", ro:"JUJO", transfer:["—"] },
+                { jp:"赤羽", kana:"あかばね", ro:"AKABANE", transfer:[ {name:"京浜東北線", kana:"けいひんとうほくせん"}, {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"湘南新宿ライン", kana:"しょうなんしんじゅくらいん"} ] },
+                { jp:"北赤羽", kana:"きたあかばね", ro:"KITA-AKABANE", transfer:["—"] },
+                { jp:"浮間舟渡", kana:"うきまふなど", ro:"UKIMA-FUNADO", transfer:["—"] },
+                { jp:"戸田公園", kana:"とだこうえん", ro:"TODA-KOEN", transfer:["—"] },
+                { jp:"戸田", kana:"とだ", ro:"TODA", transfer:["—"] },
+                { jp:"北戸田", kana:"きたとだ", ro:"KITA-TODA", transfer:["—"] },
+                { jp:"武蔵浦和", kana:"むさしうらわ", ro:"MUSASHI-URAWA", transfer:[ {name:"武蔵野線", kana:"むさしのせん"} ] },
+                { jp:"中浦和", kana:"なかうらわ", ro:"NAKA-URAWA", transfer:["—"] },
+                { jp:"南与野", kana:"みなみよの", ro:"MINAMI-YONO", transfer:["—"] },
+                { jp:"与野本町", kana:"よのほんまち", ro:"YONOHOMMACHI", transfer:["—"] },
+                { jp:"北与野", kana:"きたよの", ro:"KITA-YONO", transfer:["—"] },
+                { jp:"大宮", kana:"おおみや", ro:"OMIYA", transfer:[ {name:"京浜東北線", kana:"けいひんとうほくせん"}, {name:"宇都宮線", kana:"うつのみやせん"}, {name:"高崎線", kana:"たかさきせん"}, {name:"東武アーバンパークライン", kana:"とうぶあーばんぱーくらいん"}, {name:"ニューシャトル", kana:"にゅーしゃとる"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"日進", kana:"にっしん", ro:"NISSHIN", transfer:["—"] },
+                { jp:"西大宮", kana:"にしおおみや", ro:"NISHI-OMIYA", transfer:["—"] },
+                { jp:"指扇", kana:"さしおうぎ", ro:"SASHIOGI", transfer:["—"] },
+                { jp:"南古谷", kana:"みなみふるや", ro:"MINAMI-FURUYA", transfer:["—"] },
+                { jp:"川越", kana:"かわごえ", ro:"KAWAGOE", transfer:[ {name:"東武東上線", kana:"とうぶとうじょうせん"} ] }
+              ]
+            },
+            {
+              name: "京葉線",
+              color: "#c9242f",
+              loop: false,
+              stations: [
+                { jp:"東京", kana:"とうきょう", ro:"TOKYO", transfer:[ {name:"山手線", kana:"やまのてせん"}, {name:"中央線", kana:"ちゅうおうせん"}, {name:"京浜東北線", kana:"けいひんとうほくせん"}, {name:"東海道線", kana:"とうかいどうせん"}, {name:"丸ノ内線", kana:"まるのうちせん"}, {name:"新幹線", kana:"しんかんせん"} ] },
+                { jp:"八丁堀", kana:"はっちょうぼり", ro:"HATCHOBORI", transfer:[ {name:"日比谷線", kana:"ひびやせん"} ] },
+                { jp:"越中島", kana:"えっちゅうじま", ro:"ETCHUJIMA", transfer:["—"] },
+                { jp:"潮見", kana:"しおみ", ro:"SHIOMI", transfer:["—"] },
+                { jp:"新木場", kana:"しんきば", ro:"SHIN-KIBA", transfer:[ {name:"有楽町線", kana:"ゆうらくちょうせん"}, {name:"りんかい線", kana:"りんかいせん"} ] },
+                { jp:"葛西臨海公園", kana:"かさいりんかいこうえん", ro:"KASAI-RINKAI-KOEN", transfer:["—"] },
+                { jp:"舞浜", kana:"まいはま", ro:"MAIHAMA", transfer:[ {name:"ディズニーリゾートライン", kana:"でぃずにーりぞーとらいん"} ] },
+                { jp:"新浦安", kana:"しんうらやす", ro:"SHIN-URAYASU", transfer:["—"] },
+                { jp:"市川塩浜", kana:"いちかわしおはま", ro:"ICHIKAWA-SHIOHAMA", transfer:[ {name:"武蔵野線", kana:"むさしのせん"} ] },
+                { jp:"二俣新町", kana:"ふたまたしんまち", ro:"FUTAMATA-SHIMMACHI", transfer:["—"] },
+                { jp:"南船橋", kana:"みなみふなばし", ro:"MINAMI-FUNABASHI", transfer:[ {name:"武蔵野線", kana:"むさしのせん"} ] },
+                { jp:"新習志野", kana:"しんならしの", ro:"SHIN-NARASHINO", transfer:["—"] },
+                { jp:"幕張豊砂", kana:"まくはりとよすな", ro:"MAKUHARI-TOYOSUNA", transfer:["—"] },
+                { jp:"海浜幕張", kana:"かいひんまくはり", ro:"KAIHIN-MAKUHARI", transfer:["—"] },
+                { jp:"検見川浜", kana:"けみがわはま", ro:"KEMIGAWAHAMA", transfer:["—"] },
+                { jp:"稲毛海岸", kana:"いなげかいがん", ro:"INAGEKAIGAN", transfer:["—"] },
+                { jp:"千葉みなと", kana:"ちばみなと", ro:"CHIBA-MINATO", transfer:[ {name:"千葉都市モノレール", kana:"ちばとしものれーる"} ] },
+                { jp:"蘇我", kana:"そが", ro:"SOGA", transfer:[ {name:"内房線", kana:"うちぼうせん"}, {name:"外房線", kana:"そとぼうせん"} ] }
               ]
             }
           ]
@@ -760,6 +917,14 @@
         pos:{ "東京":[273,128], "有楽町":[4141,128], "新橋":[4013,128], "浜松町":[3886,128], "田町":[3758,128], "高輪ゲートウェイ":[3631,128], "品川":[3503,128], "大崎":[3296,208], "五反田":[3168,128], "目黒":[3041,128], "恵比寿":[2911,130], "渋谷":[2784,128], "原宿":[2656,128], "代々木":[2529,128], "新宿":[2401,128], "新大久保":[2274,128], "高田馬場":[2144,130], "目白":[2017,128], "池袋":[1809,208], "大塚":[1682,128], "巣鴨":[1554,128], "駒込":[1425,130], "田端":[1297,128], "西日暮里":[1170,128], "日暮里":[1040,130], "鶯谷":[911,130], "上野":[783,128], "御徒町":[656,128], "秋葉原":[528,128], "神田":[401,128] } },
       "中央線": { page:"中央快速線", height:4399,
         pos:{ "東京":[273,128], "神田":[401,128], "御茶ノ水":[528,128], "四ツ谷":[656,128], "新宿":[783,208], "中野":[991,168], "高円寺":[1158,128], "阿佐ケ谷":[1286,130], "荻窪":[1415,128], "西荻窪":[1543,128], "吉祥寺":[1670,128], "三鷹":[1798,214], "武蔵境":[2011,128], "東小金井":[2139,168], "武蔵小金井":[2306,212], "国分寺":[2518,214], "西国分寺":[2731,130], "国立":[2861,168], "立川":[3028,208], "日野":[3236,128], "豊田":[3363,214], "八王子":[3577,172], "西八王子":[3748,128], "高尾":[3876,208] } },
+      "京浜東北線": { page:"京浜東北・根岸線", height:7008,
+        pos:{ "大宮":[273,130], "さいたま新都心":[403,128], "与野":[530,130], "北浦和":[660,128], "浦和":[787,130], "南浦和":[917,208], "蕨":[1124,128], "西川口":[1252,128], "川口":[1379,128], "赤羽":[1507,130], "東十条":[1636,208], "王子":[1844,128], "上中里":[1971,128], "田端":[2099,128], "西日暮里":[2226,128], "日暮里":[2354,130], "鶯谷":[2483,130], "上野":[2613,128], "御徒町":[2740,128], "秋葉原":[2868,128], "神田":[2995,128], "東京":[3123,128], "有楽町":[3250,128], "新橋":[3378,128], "浜松町":[3505,128], "田町":[3633,128], "高輪ゲートウェイ":[3760,128], "品川":[3888,170], "大井町":[4057,128], "大森":[4185,128], "蒲田":[4312,214], "川崎":[4526,128], "鶴見":[4653,128], "新子安":[4781,128], "東神奈川":[4908,212], "横浜":[5120,128], "桜木町":[5247,168], "関内":[5415,130], "石川町":[5544,128], "山手":[5672,128], "根岸":[5799,128], "磯子":[5927,128], "新杉田":[6054,128], "洋光台":[6182,128], "港南台":[6309,128], "本郷台":[6437,128], "大船":[6564,128] } },
+      "総武線（各駅停車）": { page:"中央・総武緩行線", height:5814,
+        pos:{ "三鷹":[273,130], "吉祥寺":[403,128], "西荻窪":[530,128], "荻窪":[658,128], "阿佐ケ谷":[785,130], "高円寺":[915,130], "中野":[1044,168], "東中野":[1212,128], "大久保":[1339,128], "新宿":[1467,128], "代々木":[1594,128], "千駄ケ谷":[1722,128], "信濃町":[1849,128], "四ツ谷":[1977,128], "市ケ谷":[2104,130], "飯田橋":[2234,128], "水道橋":[2361,128], "御茶ノ水":[2489,128], "秋葉原":[2616,130], "浅草橋":[2746,128], "両国":[2873,128], "錦糸町":[3001,128], "亀戸":[3128,128], "平井":[3256,128], "新小岩":[3383,128], "小岩":[3511,128], "市川":[3638,128], "本八幡":[3766,128], "下総中山":[3893,128], "西船橋":[4021,208], "船橋":[4228,128], "東船橋":[4356,128], "津田沼":[4483,168], "幕張本郷":[4651,128], "幕張":[4778,208], "新検見川":[4986,128], "稲毛":[5113,128], "西千葉":[5241,128], "千葉":[5368,130] } },
+      "埼京線": { page:"埼京・川越線", height:4061,
+        pos:{ "大崎":[273,208], "恵比寿":[481,128], "渋谷":[608,128], "新宿":[736,208], "池袋":[943,128], "板橋":[1071,128], "十条":[1198,130], "赤羽":[1328,128], "北赤羽":[1455,130], "浮間舟渡":[1585,130], "戸田公園":[1714,130], "戸田":[1844,130], "北戸田":[1973,130], "武蔵浦和":[2103,208], "中浦和":[2310,128], "南与野":[2438,128], "与野本町":[2565,128], "北与野":[2693,128], "大宮":[2820,208], "日進":[3028,128], "西大宮":[3155,128], "指扇":[3283,128], "南古谷":[3410,128], "川越":[3538,208] } },
+      "京葉線": { page:"京葉線", height:3336,
+        pos:{ "東京":[273,208], "八丁堀":[481,128], "越中島":[608,128], "潮見":[736,128], "新木場":[863,128], "葛西臨海公園":[991,128], "舞浜":[1118,128], "新浦安":[1246,208], "市川塩浜":[1453,128], "二俣新町":[1581,128], "南船橋":[1708,128], "新習志野":[1836,208], "幕張豊砂":[2043,128], "海浜幕張":[2171,214], "検見川浜":[2384,128], "稲毛海岸":[2512,128], "千葉みなと":[2639,168], "蘇我":[2807,214] } },
       "銀座線": { page:"銀座線", height:3148,
         pos:{ "渋谷":[242,130], "表参道":[372,130], "外苑前":[501,130], "青山一丁目":[631,130], "赤坂見附":[760,130], "溜池山王":[890,130], "虎ノ門":[1019,130], "新橋":[1149,130], "銀座":[1278,130], "京橋":[1408,130], "日本橋":[1537,130], "三越前":[1667,130], "神田":[1796,130], "末広町":[1926,130], "上野広小路":[2055,130], "上野":[2185,130], "稲荷町":[2314,130], "田原町":[2444,130], "浅草":[2573,130] } },
       "丸ノ内線": { page:"丸ノ内線", height:4308,
@@ -847,7 +1012,7 @@
         ekimeroPage = d.page;
         loadEkimeroPage(url);
         ekimeroLink.href = url;
-        ekimeroTitle.textContent = `${currentLine.name}の駅メロ`;
+        ekimeroTitle.textContent = "駅メロ";
         smooth = false;
       }
       layoutEkimero();

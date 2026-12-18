@@ -16,7 +16,8 @@ PROFDIR = os.environ.get("TEMP", HERE)
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 WIDTH = 390  # index.html の EKIMERO_WIDTH と合わせる
 # アプリの路線名 -> どこでも駅メロの路線ページ名（同じなら書かなくてよい）
-PAGE_NAME = {"中央線": "中央快速線"}
+PAGE_NAME = {"中央線": "中央快速線", "京浜東北線": "京浜東北・根岸線",
+             "総武線（各駅停車）": "中央・総武緩行線", "埼京線": "埼京・川越線"}
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
       "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
 
