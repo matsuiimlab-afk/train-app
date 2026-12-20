@@ -16,7 +16,7 @@
   [hidden]{ display:none !important; }
   html,body{ margin:0; height:100%; overflow:hidden; overscroll-behavior:none; }
   body{
-    display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100dvh; background:var(--bg); color:var(--text);
+    display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; height:100dvh; background:var(--bg); color:var(--text);
     font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
     user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
   }
@@ -26,7 +26,7 @@
   #next{ flex:1; min-width:0; font-weight:800; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #next small{ font-size:12px; font-weight:600; color:var(--soft); margin-right:6px; }
   .top button{ min-height:42px; padding:0 12px; border-radius:12px; border:1px solid var(--edge); background:var(--panel); font-weight:700; font-size:14px; }
-  .view{ position:relative; min-height:0; }
+  .view{ position:relative; min-height:0; grid-row:2; grid-column:1; } .desk{ grid-row:3; grid-column:1; }
   #c{ position:absolute; inset:0; width:100%; height:100%; display:block; }
   #msg{
     position:absolute; left:12px; right:12px; bottom:8px; padding:6px 10px; border-radius:8px; background:#05080b; color:#ffb648;
@@ -53,6 +53,9 @@
     display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:900; box-shadow:0 3px 8px rgba(0,0,0,.6); transition:transform .09s; pointer-events:none;
   }
   #lever.off{ opacity:.5; cursor:default; }
+  /* 停車中の画面（../demo/ を埋め込み） */
+  #stop{ grid-row:2/4; grid-column:1/-1; z-index:3; width:100%; height:100%; min-height:0; border:0; background:#16202b; opacity:0; visibility:hidden; transition:opacity .35s,visibility .35s; }
+  #stop.on{ opacity:1; visibility:visible; }
   .sheet{ position:fixed; inset:0; z-index:5; overflow:auto; background:rgba(10,18,26,.88); display:grid; place-items:center; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
   .box{ width:100%; max-width:420px; background:var(--bg); border:1px solid var(--edge); border-radius:22px; padding:20px; }
   .box h1{ margin:0 0 4px; font-size:30px; font-weight:900; } .box p{ margin:0 0 14px; color:var(--soft); font-size:15px; line-height:1.6; }
@@ -70,7 +73,8 @@
   #list{ list-style:none; margin:10px 0 18px; padding:0; } #list li{ display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom:1px solid #2b3d4d; font-weight:700; font-size:15px; }
   #list span:last-child{ white-space:nowrap; color:var(--soft); }
   @media (orientation:landscape) and (min-width:560px){
-    body{ grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr); }
+    body{ grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr); } #stop{ grid-row:2; grid-column:1/-1; }
+    .view{ grid-row:2; grid-column:1; } .desk{ grid-row:2; grid-column:2; }
     .top{ grid-column:1/-1; } .desk{ height:auto; width:clamp(290px,36vw,400px); min-height:0; } .num{ font-size:clamp(26px,3.6vw,46px); } #lever{ width:clamp(124px,14vw,148px); }
   }
 </style>
@@ -97,6 +101,8 @@
       <div id="knob"></div>
     </div>
   </div>
+
+  <iframe id="stop" title="停車中の駅のホーム" aria-hidden="true"></iframe>
 
   <div class="sheet" id="title">
     <div class="box">
@@ -244,8 +250,27 @@ function arrive(e, backed){
 function moveOn(){                                     // 着いた駅を、次の区間の出発駅にする
   g.idx = nextIdx(); g.x -= g.D; g.past += g.D;
   if(g.scores.length >= LEGS){ showResult(); return; }
-  prepareLeg(); enter("doors");
+  prepareLeg(); if(!openStop()) enter("doors");
 }
+
+// ===== 停車中の画面 =====
+// 「電車が来る」アプリ(../demo/)を重ねて、ドアを開けてから閉めるまでを任せる。読み込めていない時は自動のドア開閉で代用
+const stopFrame = $("stop");
+let stopReady = false;
+const tell = m => stopFrame.contentWindow.postMessage(m, "*");
+function openStop(){
+  if(!stopReady) return false;
+  enter("station"); setNotch(-3);
+  tell({ type:"station", line:line.name, idx:g.idx, dir:g.dir, flip:view === "cab" && hasCab() ? 1 : -1, muted });   // 電車の向きを運転画面とそろえる
+  stopFrame.classList.add("on"); stopFrame.setAttribute("aria-hidden", "false");
+  return true;
+}
+function closeStop(){ stopFrame.classList.remove("on"); stopFrame.setAttribute("aria-hidden", "true"); }
+window.addEventListener("message", e => {
+  if(e.source !== stopFrame.contentWindow || !e.data) return;
+  if(e.data.type === "ready") stopReady = true;
+  if(e.data.type === "depart" && g.phase === "station"){ closeStop(); enter("run"); }
+});
 
 // ===== 毎フレームの計算 =====
 function tick(dt){
@@ -588,7 +613,7 @@ function hud(){
   $("speed").firstChild.data = kmh;
   $("speed").classList.toggle("warn", level === "hard" && g.v > lim + 1);
   $("limit").textContent = level === "hard" ? `せいげん ${Math.round(lim * 3.6)}` : "";
-  $("dist").firstChild.data = g.phase === "doors" ? Math.round(g.D) : Math.abs(left) < 20 ? left.toFixed(1) : Math.round(left);
+  $("dist").firstChild.data = g.phase === "doors" || g.phase === "station" ? Math.round(g.D) : Math.abs(left) < 20 ? left.toFixed(1) : Math.round(left);
   $("prog").style.transform = `scaleX(${clamp(g.x / g.D)})`;
   if(level === "hard"){ const r = Math.ceil(g.plan - g.legT); $("clock").textContent = r >= 0 ? `あと ${r}びょう` : `${-r}びょう おくれ`; } else $("clock").textContent = "";
   runSound(Math.abs(g.v) / 22, g.a);
@@ -647,12 +672,14 @@ function rails(m){ railAt += m; if(railAt > 25){ railAt %= 25; const gap = Math.
 
 // ===== 画面の行き来 =====
 function begin(){
-  initAudio();
+  initAudio(); closeStop();
+  if(!stopFrame.src) stopFrame.src = "../demo/index.html?embed=1";
   g.scores = []; g.x = 0; g.v = g.a = 0; g.past = 0; cam.near = 1; cam.fx = .72;
   $("title").hidden = $("result").hidden = true;
   prepareLeg(); enter("doors");
 }
 function toTitle(){
+  closeStop();
   g.phase = "title"; g.x = g.v = g.a = 0; cam.near = 1; cam.fx = .72; g.slow = null;
   $("from").value = g.idx; $("title").hidden = false; $("result").hidden = true; $("big").classList.remove("on"); say(""); $("next").textContent = "ぴったり ていしゃ！"; setNotch(-3);
   $("lever").classList.add("off"); hud();
@@ -679,7 +706,7 @@ $("start").addEventListener("click", begin);
 $("again").addEventListener("click", begin);
 $("toTitle").addEventListener("click", toTitle);
 $("quit").addEventListener("click", toTitle);
-$("mute").addEventListener("click", e => { muted = !muted; if(master) master.gain.value = muted ? 0 : .8; e.currentTarget.textContent = muted ? "🔇" : "🔊"; e.currentTarget.setAttribute("aria-pressed", muted); e.currentTarget.setAttribute("aria-label", muted ? "音を出す" : "音を消す"); });
+$("mute").addEventListener("click", e => { muted = !muted; if(stopReady) tell({ muted }); if(master) master.gain.value = muted ? 0 : .8; e.currentTarget.textContent = muted ? "🔇" : "🔊"; e.currentTarget.setAttribute("aria-pressed", muted); e.currentTarget.setAttribute("aria-label", muted ? "音を出す" : "音を消す"); });
 document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 new ResizeObserver(() => { fit(); draw(); }).observe(cv);
@@ -689,7 +716,7 @@ if(new URLSearchParams(location.search).get("view") === "cab") setView("cab");
 let prev = performance.now();
 requestAnimationFrame(function frame(now){
   const dt = clamp((now - prev) / 1000, 0, .05); prev = now;
-  tick(dt); draw(); if(g.phase !== "title" && g.phase !== "result") hud();
+  tick(dt); if(g.phase !== "station" || g.t < .5) draw(); if(g.phase !== "title" && g.phase !== "result") hud();
   requestAnimationFrame(frame);
 });
 </script>

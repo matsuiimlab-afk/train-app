@@ -62,12 +62,15 @@
   #offline{ display:none; padding:24px 12px; text-align:center; color:#333; font-size:14px; }
   .offline #offline{ display:block; } .offline #canvas{ display:none; }
   .credit{ margin:5px 2px 0; font-size:11px; color:#b4c1ce; } .credit a{ color:inherit; }
+  /* 運転ゲーム(../drive/)の停車画面として埋め込まれた時 */
+  .embed .bar,.embed #rev{ display:none; } .embed .info{ padding-bottom:22px; }
   /* 横長の画面では、左に電車・右に乗り換えと駅メロ */
   @media (orientation:landscape) and (min-width:640px){
     body{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr); grid-template-rows:auto 1fr auto; height:100dvh; }
     .bar{ grid-column:1/-1; } .scene{ grid-column:1; height:auto; min-height:0; } .panel{ grid-column:1; }
     .info{ grid-column:2; grid-row:2/4; display:flex; flex-direction:column; min-height:0; }
     .melo{ flex:1; min-height:0; display:flex; flex-direction:column; } #scroll{ flex:1; height:auto; min-height:0; }
+    .embed{ grid-template-rows:minmax(0,1fr) auto; } .embed .info{ grid-row:1/3; padding-top:6px; }
   }
   #go:active:not(:disabled){ transform:translateY(5px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
   #go:disabled{ background:#2c3a48; color:#93a3b3; box-shadow:none; cursor:default; }
@@ -171,6 +174,10 @@ const stage = $("stage"), go = $("go"), led = $("led"), lineSel = $("line"), rev
 let W = 400;                  // 画面に見えている横幅
 let line, idx = 0, dir = 1;
 let phase = "ready", t = 0, signSwapped = false, runDir = 1;
+// 運転ゲームに埋め込まれている時は、停車〜ドアが閉まるまでだけを受け持つ
+const EMBED = new URLSearchParams(location.search).has("embed") && window.parent !== window;
+let flip = 1;                 // 1: 路線の先へ向かう電車は左へ走る / -1: 右へ走る
+const heading = () => dir * flip;
 
 // ===== 絵 =====
 function person(x, y, color, hair){
@@ -271,8 +278,8 @@ function drawScene(){
 }
 let parts;
 function showLights(){          // 進む側がヘッドライト、後ろが赤いテールライト
-  all("endL").forEach(e => e.setAttribute("fill", dir > 0 ? "#fff6c8" : "#e2402f"));
-  all("endR").forEach(e => e.setAttribute("fill", dir > 0 ? "#e2402f" : "#fff6c8"));
+  all("endL").forEach(e => e.setAttribute("fill", heading() > 0 ? "#fff6c8" : "#e2402f"));
+  all("endR").forEach(e => e.setAttribute("fill", heading() > 0 ? "#e2402f" : "#fff6c8"));
 }
 const all = c => [...document.getElementsByClassName(c)];
 
@@ -340,8 +347,8 @@ function neighbor(i, d){
   return line.loop ? line.st[(i + d + n) % n] : line.st[i + d];
 }
 function drawSign(){
-  const [jp, kana, ro] = line.st[idx], L = neighbor(idx, 1), R = neighbor(idx, -1);
-  const goL = dir > 0, END = ["しゅうてん"];
+  const [jp, kana, ro] = line.st[idx], L = neighbor(idx, flip), R = neighbor(idx, -flip);
+  const goL = heading() > 0, END = ["しゅうてん"];
   const fit = (s, max, w) => Math.min(max, w / s.length);
   $("sign").innerHTML = `
     <path d="M-110 34V62M110 34V62" stroke="#39434c" stroke-width="7"/>
@@ -357,9 +364,9 @@ function drawSign(){
       <text x="153" y="184" text-anchor="end" font-size="${fit((R || END)[0], goL ? 14 : 16, 112)}" opacity="${goL ? .75 : 1}">${(R || END)[0]}${!goL && R ? " ▶" : ""}</text>
     </g>`;
   const last = line.st[line.st.length - 1][0], first = line.st[0][0];
-  const to = line.loop ? (goL ? "外回り" : "内回り") : (goL ? last : first) + "方面";
+  const to = line.loop ? (dir > 0 ? "外回り" : "内回り") : (dir > 0 ? last : first) + "方面";
   rev.innerHTML = `⇄ むき<b style="font-size:${Math.min(15, 98 / to.length)}px">${to}</b>`;
-  rev.setAttribute("aria-pressed", !goL);
+  rev.setAttribute("aria-pressed", dir < 0);
 }
 
 // ===== 乗り換え・駅メロ =====
@@ -454,9 +461,9 @@ const clamp = u => Math.max(0, Math.min(1, u));
 function setButton(text, on){ go.textContent = text; go.disabled = !on; }
 function enter(p){
   phase = p; t = 0;
-  if(p === "arriving") runDir = dir;
+  if(p === "arriving") runDir = heading();
   if(p === "stopped" && !neighbor(idx, dir)){ dir = -dir; drawSign(); showLights(); }   // 終点: 折り返す
-  if(p === "departing") runDir = dir;
+  if(p === "departing") runDir = heading();
   rev.disabled = p === "closing" || p === "departing" || p === "changing";
   const name = line.st[idx][0];
   if(p === "arriving"){ led.textContent = `まもなく ${name}に でんしゃが きます`; setButton("でんしゃが くるよ…", false); }
@@ -487,7 +494,7 @@ function render(){
   if(phase === "changing"){
     if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); showInfo(true); makeCrowd(); }
     const far = W / 2 + 200;
-    signX = dir * (u < .5 ? far * (u * 2) ** 2 : -far * (2 - u * 2) ** 2);
+    signX = heading() * (u < .5 ? far * (u * 2) ** 2 : -far * (2 - u * 2) ** 2);
   }
   const bob = v > .05 ? Math.sin(t * 23) * v * 1.1 : 0;
   $("train").setAttribute("transform", `translate(${x} ${bob})`);
@@ -498,7 +505,7 @@ function render(){
   const blink = phase === "opening" || phase === "boarding" || phase === "open" || (phase === "closing" && Math.floor(t * 6) % 2 === 0);
   parts.lamp.forEach(e => e.setAttribute("fill", blink ? "#ff5a36" : "#59636d"));
   if(phase === "boarding" && t > 1.8 && led.textContent !== "おのり ください") led.textContent = "おのり ください";
-  const done = phase === "open" || phase === "closing" || phase === "departing" || (phase === "changing" && !signSwapped);
+  const done = phase === "open" || phase === "left" || phase === "closing" || phase === "departing" || (phase === "changing" && !signSwapped);
   renderCrowd(phase === "boarding" ? t : done ? 99 : 0, signX);
   runSound(v);
 }
@@ -507,6 +514,7 @@ function frame(now){
   const dt = Math.min(.05, (now - prev) / 1000); prev = now;
   t += dt;
   render();
+  if(EMBED && phase === "closing" && t >= TIME.closing){ phase = "left"; parent.postMessage({ type:"depart" }, "*"); }
   if(TIME[phase] && t >= TIME[phase]) enter(NEXT[phase]);
   requestAnimationFrame(frame);
 }
@@ -514,6 +522,7 @@ function frame(now){
 // ===== 操作 =====
 const TOP = 24, VIEW = 576;     // 天井の上端を少し切って、看板と電車を大きく見せる
 function resize(){
+  if(!line) return;
   const r = stage.getBoundingClientRect();
   if(!r.width || !r.height) return;
   W = Math.max(360, VIEW * r.width / r.height);
@@ -523,8 +532,8 @@ function resize(){
   if(h > VIEW) $("front").insertAdjacentHTML("beforeend", `<rect x="${-W}" y="599" width="${W * 2}" height="${h}" fill="#8f979d"/>`);
   render();
 }
-function loadLine(i){
-  line = LINES[i]; idx = 0; dir = 1;
+function loadLine(i, station = 0, direction = 1){
+  line = LINES[i]; idx = station; dir = direction;
   const [r, g, b] = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
   line.ink = (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
   document.documentElement.style.setProperty("--line", line.color);
@@ -563,8 +572,21 @@ document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? a
 let lastWidth = innerWidth;
 window.addEventListener("resize", () => { resize(); if(innerWidth !== lastWidth){ lastWidth = innerWidth; if(!back2.classList.contains("away")) showInfo(false); } });
 lineSel.value = Math.max(0, LINES.findIndex(l => l.name === "有楽町線"));
-loadLine(+lineSel.value);
-requestAnimationFrame(n => { prev = n; frame(n); });
+const run = () => requestAnimationFrame(n => { prev = n; frame(n); });
+if(EMBED){
+  document.body.classList.add("embed");
+  let running = false;
+  window.addEventListener("message", e => {
+    if(e.source !== parent || !e.data) return;
+    if("muted" in e.data){ muted = e.data.muted; if(master) master.gain.value = muted ? 0 : .8; }
+    if(e.data.type !== "station") return;
+    flip = e.data.flip;
+    loadLine(LINES.findIndex(l => l.name === e.data.line), e.data.idx, e.data.dir);
+    scrollTo(0, 0); enter("stopped"); render();
+    if(!running){ running = true; run(); }
+  });
+  parent.postMessage({ type:"ready" }, "*");
+} else { loadLine(+lineSel.value); run(); }
 </script>
 </body>
 </html>
