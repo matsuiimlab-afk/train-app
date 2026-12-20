@@ -1,11 +1,11 @@
-"""本体(index.html)の全路線データを、電車アニメーションのデモ(demo/index.html)の LINES に取り込む。
+"""本体(index.html)の全路線データを、電車アニメーションのデモ(demo/index.html)と
+運転ゲーム(drive/index.html)の LINES に取り込む。
 
 使い方:  python tools/update_demo_data.py
 本体に路線を足した時や、measure_ekimero.py で駅メロ枠の位置を測り直した時に実行する。"""
 import json, os, re, sys
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-DEMO = os.path.join(ROOT, "demo", "index.html")
 UNDERGROUND = {"東京メトロ"}      # 背景を地下のホームにする事業者
 
 src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -28,9 +28,15 @@ for m in re.finditer(r'\n {14}name: "([^"]+)",\s*color: "(#\w{6})",\s*loop: (tru
                       page=e.group(1) if e else None, height=int(e.group(2)) if e else 0, pos=pos, st=stations))
 assert len(lines) == len(re.findall(r"\n {14}stations: \[", src)), "読み取れていない路線があります"
 
-html = open(DEMO, encoding="utf-8").read()
-data = "[\n" + ",\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in lines) + "\n]"
-i = html.index("const LINES = ["); j = html.index("\n];\n", i) + len("\n];\n")
-html = html[:i] + "const LINES = " + data + ";\n" + html[j:]
-open(DEMO, "w", encoding="utf-8", newline="\n").write(html)
-print("%d路線・のべ%d駅を取り込みました（%.0fKB）" % (len(lines), sum(len(l["st"]) for l in lines), len(html.encode()) / 1024))
+def write(path, rows):
+    html = open(path, encoding="utf-8").read()
+    data = "[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows) + "\n]"
+    i = html.index("const LINES = ["); j = html.index("\n];\n", i) + len("\n];\n")
+    html = html[:i] + "const LINES = " + data + ";\n" + html[j:]
+    open(path, "w", encoding="utf-8", newline="\n").write(html)
+    print("%s: %d路線・のべ%d駅（%.0fKB）" % (os.path.relpath(path, ROOT), len(rows), sum(len(r["st"]) for r in rows), len(html.encode()) / 1024))
+
+write(os.path.join(ROOT, "demo", "index.html"), lines)
+# 運転ゲームは乗り換えと駅メロの位置を使わない
+write(os.path.join(ROOT, "drive", "index.html"),
+      [dict({k: l[k] for k in ("op", "name", "color", "loop", "under")}, st=[x[:3] for x in l["st"]]) for l in lines])
