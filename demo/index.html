@@ -8,30 +8,57 @@
 <style>
   :root{ --line:#c1a470; --on-line:#111; --panel:#16202b; --text:#f2f5f8; }
   *{ box-sizing:border-box; }
-  html,body{ height:100%; margin:0; }
+  html,body{ margin:0; }
   body{
-    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
-    background:var(--panel); color:var(--text);
+    min-height:100dvh; background:var(--panel); color:var(--text);
     font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
     -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none;
   }
-  .bar{ display:flex; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
+  .bar{ display:flex; gap:10px; padding:calc(6px + env(safe-area-inset-top)) 12px 6px; }
   .bar select,.bar button{
     font:inherit; font-size:16px; font-weight:700; color:var(--text);
     min-height:44px; border-radius:12px; border:1px solid #3a4a5b; background:#22303e; padding:0 12px;
   }
   .bar select{ flex:1; min-width:0; }
-  #stage{ flex:1; min-height:0; width:100%; display:block; }
-  .panel{ padding:12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .scene{ position:relative; height:43svh; min-height:260px; }
+  #stage{ width:100%; height:100%; display:block; }
   #led{
-    height:34px; line-height:34px; margin-bottom:12px; border-radius:6px; padding:0 12px;
-    background:#05080b; color:#ffb648; text-align:center; font-weight:700; font-size:16px;
+    position:absolute; left:12px; right:12px; bottom:5px; height:28px; line-height:28px; border-radius:6px; padding:0 10px;
+    background:#05080b; color:#ffb648; text-align:center; font-weight:700; font-size:15px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
+  .panel{ padding:8px 12px 12px; }
   #go{
-    display:block; width:100%; max-width:520px; margin:0 auto; min-height:76px;
-    font:inherit; font-size:26px; font-weight:800; border:0; border-radius:20px; cursor:pointer;
-    background:var(--line); color:var(--on-line); box-shadow:0 6px 0 rgba(0,0,0,.45);
+    display:block; width:100%; max-width:520px; margin:0 auto; min-height:58px;
+    font:inherit; font-size:24px; font-weight:800; border:0; border-radius:18px; cursor:pointer;
+    background:var(--line); color:var(--on-line); box-shadow:0 5px 0 rgba(0,0,0,.45);
+  }
+  .info{ padding:0 12px calc(10px + env(safe-area-inset-bottom)); }
+  .transfer{ display:flex; align-items:center; gap:10px; height:46px; margin-bottom:8px; }
+  .transfer h2,.melo h2{ margin:0; font-size:14px; flex:none; }
+  #pills{ display:flex; gap:6px; overflow-x:auto; flex:1; min-width:0; scrollbar-width:none; }
+  #pills::-webkit-scrollbar{ display:none; }
+  #pills span{ flex:none; padding:4px 12px; border-radius:12px; border:1px solid #3a4a5b; background:#22303e;
+    font-size:14px; font-weight:700; line-height:1.25; text-align:center; }
+  #pills small{ display:block; font-size:10px; font-weight:400; color:#b4c1ce; }
+  .melo-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+  #back2{ font:inherit; font-size:13px; font-weight:700; min-height:34px; padding:0 14px; border-radius:999px; cursor:pointer;
+    color:var(--text); background:#22303e; border:1px solid var(--line); white-space:nowrap; }
+  #back2.away{ color:var(--on-line); background:var(--line); animation:pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ box-shadow:0 0 0 5px rgba(255,255,255,.28); } }
+  #scroll{ position:relative; height:21svh; min-height:136px; overflow:hidden auto; border-radius:12px; background:#fff; -webkit-overflow-scrolling:touch; }
+  #canvas{ position:relative; width:390px; transform-origin:0 0; }
+  #canvas iframe{ display:block; border:0; width:390px; }
+  #mark{ position:absolute; left:2px; right:2px; border:4px solid var(--line); border-radius:12px; pointer-events:none; transition:top .35s,height .35s; }
+  #offline{ display:none; padding:24px 12px; text-align:center; color:#333; font-size:14px; }
+  .offline #offline{ display:block; } .offline #canvas{ display:none; }
+  .credit{ margin:5px 2px 0; font-size:11px; color:#b4c1ce; } .credit a{ color:inherit; }
+  /* 横長の画面では、左に電車・右に乗り換えと駅メロ */
+  @media (orientation:landscape) and (min-width:640px){
+    body{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr); grid-template-rows:auto 1fr auto; height:100dvh; }
+    .bar{ grid-column:1/-1; } .scene{ grid-column:1; height:auto; min-height:0; } .panel{ grid-column:1; }
+    .info{ grid-column:2; grid-row:2/4; display:flex; flex-direction:column; min-height:0; }
+    .melo{ flex:1; min-height:0; display:flex; flex-direction:column; } #scroll{ flex:1; height:auto; min-height:0; }
   }
   #go:active:not(:disabled){ transform:translateY(5px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
   #go:disabled{ background:#2c3a48; color:#93a3b3; box-shadow:none; cursor:default; }
@@ -44,6 +71,7 @@
     <button id="mute" type="button" aria-pressed="false">🔊 おと</button>
   </div>
 
+  <div class="scene">
   <svg id="stage" role="img" aria-label="駅のホームに電車が来る様子">
     <defs>
       <clipPath id="doorClip"><rect x="-59" y="270" width="118" height="184"/></clipPath>
@@ -66,19 +94,32 @@
     <g id="sign"></g>
   </svg>
 
-  <div class="panel">
-    <div id="led" aria-live="polite">ボタンを おすと はじまるよ</div>
-    <button id="go" type="button">はじめる</button>
+  <div id="led" aria-live="polite">ボタンを おすと はじまるよ</div>
+  </div>
+
+  <div class="panel"><button id="go" type="button">はじめる</button></div>
+
+  <div class="info">
+    <div class="transfer"><h2>のりかえ</h2><div id="pills"></div></div>
+    <div class="melo" id="melo">
+      <div class="melo-head"><h2>♪ 駅メロ</h2><button id="back2" type="button"></button></div>
+      <div id="scroll">
+        <div id="canvas"><iframe id="frame" title="どこでも駅メロ"></iframe><div id="mark"></div></div>
+        <div id="offline">駅メロを きくには インターネットが ひつようです</div>
+      </div>
+      <div class="credit">表示: <a id="site" href="https://ekimero.com/" target="_blank" rel="noopener">どこでも駅メロ ↗</a>（▶ で駅メロが鳴ります）</div>
+    </div>
   </div>
 
 <script>
-// 路線データは本体アプリ(../index.html)から取り込んだもの: [駅名, ふりがな, ローマ字]
+// 路線データは本体アプリ(../index.html)から取り込んだもの
+// st: [駅名, ふりがな, ローマ字, [[乗換路線, ふりがな]...]] / page,height,pos: どこでも駅メロの路線ページ上の駅の位置
 const LINES = [
-{"name":"有楽町線","color":"#c1a470","loop":false,"under":true,"st":[["和光市","わこうし","WAKOSHI"],["地下鉄成増","ちかてつなります","CHIKATETSU-NARIMASU"],["地下鉄赤塚","ちかてつあかつか","CHIKATETSU-AKATSUKA"],["平和台","へいわだい","HEIWADAI"],["氷川台","ひかわだい","HIKAWADAI"],["小竹向原","こたけむかいはら","KOTAKE-MUKAIHARA"],["千川","せんかわ","SENKAWA"],["要町","かなめちょう","KANAMECHO"],["池袋","いけぶくろ","IKEBUKURO"],["東池袋","ひがしいけぶくろ","HIGASHI-IKEBUKURO"],["護国寺","ごこくじ","GOKOKUJI"],["江戸川橋","えどがわばし","EDOGAWABASHI"],["飯田橋","いいだばし","IIDABASHI"],["市ケ谷","いちがや","ICHIGAYA"],["麹町","こうじまち","KOJIMACHI"],["永田町","ながたちょう","NAGATACHO"],["桜田門","さくらだもん","SAKURADAMON"],["有楽町","ゆうらくちょう","YURAKUCHO"],["銀座一丁目","ぎんざいっちょうめ","GINZA-ITCHOME"],["新富町","しんとみちょう","SHINTOMICHO"],["月島","つきしま","TSUKISHIMA"],["豊洲","とよす","TOYOSU"],["辰巳","たつみ","TATSUMI"],["新木場","しんきば","SHIN-KIBA"]]},
-{"name":"丸ノ内線","color":"#f62e36","loop":false,"under":true,"st":[["荻窪","おぎくぼ","OGIKUBO"],["南阿佐ケ谷","みなみあさがや","MINAMI-ASAGAYA"],["新高円寺","しんこうえんじ","SHIN-KOENJI"],["東高円寺","ひがしこうえんじ","HIGASHI-KOENJI"],["新中野","しんなかの","SHIN-NAKANO"],["中野坂上","なかのさかうえ","NAKANO-SAKAUE"],["西新宿","にししんじゅく","NISHI-SHINJUKU"],["新宿","しんじゅく","SHINJUKU"],["新宿三丁目","しんじゅくさんちょうめ","SHINJUKU-SANCHOME"],["新宿御苑前","しんじゅくぎょえんまえ","SHINJUKU-GYOEMMAE"],["四谷三丁目","よつやさんちょうめ","YOTSUYA-SANCHOME"],["四ツ谷","よつや","YOTSUYA"],["赤坂見附","あかさかみつけ","AKASAKA-MITSUKE"],["国会議事堂前","こっかいぎじどうまえ","KOKKAI-GIJIDOMAE"],["霞ケ関","かすみがせき","KASUMIGASEKI"],["銀座","ぎんざ","GINZA"],["東京","とうきょう","TOKYO"],["大手町","おおてまち","OTEMACHI"],["淡路町","あわじちょう","AWAJICHO"],["御茶ノ水","おちゃのみず","OCHANOMIZU"],["本郷三丁目","ほんごうさんちょうめ","HONGO-SANCHOME"],["後楽園","こうらくえん","KORAKUEN"],["茗荷谷","みょうがだに","MYOGADANI"],["新大塚","しんおおつか","SHIN-OTSUKA"],["池袋","いけぶくろ","IKEBUKURO"]]},
-{"name":"山手線","color":"#1a8f4b","loop":true,"under":false,"st":[["東京","とうきょう","TOKYO"],["有楽町","ゆうらくちょう","YURAKUCHO"],["新橋","しんばし","SHIMBASHI"],["浜松町","はままつちょう","HAMAMATSUCHO"],["田町","たまち","TAMACHI"],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY"],["品川","しながわ","SHINAGAWA"],["大崎","おおさき","OSAKI"],["五反田","ごたんだ","GOTANDA"],["目黒","めぐろ","MEGURO"],["恵比寿","えびす","EBISU"],["渋谷","しぶや","SHIBUYA"],["原宿","はらじゅく","HARAJUKU"],["代々木","よよぎ","YOYOGI"],["新宿","しんじゅく","SHINJUKU"],["新大久保","しんおおくぼ","SHIN-OKUBO"],["高田馬場","たかだのばば","TAKADANOBABA"],["目白","めじろ","MEJIRO"],["池袋","いけぶくろ","IKEBUKURO"],["大塚","おおつか","OTSUKA"],["巣鴨","すがも","SUGAMO"],["駒込","こまごめ","KOMAGOME"],["田端","たばた","TABATA"],["西日暮里","にしにっぽり","NISHI-NIPPORI"],["日暮里","にっぽり","NIPPORI"],["鶯谷","うぐいすだに","UGUISUDANI"],["上野","うえの","UENO"],["御徒町","おかちまち","OKACHIMACHI"],["秋葉原","あきはばら","AKIHABARA"],["神田","かんだ","KANDA"]]},
-{"name":"中央線","color":"#f15a22","loop":false,"under":false,"st":[["東京","とうきょう","TOKYO"],["神田","かんだ","KANDA"],["御茶ノ水","おちゃのみず","OCHANOMIZU"],["四ツ谷","よつや","YOTSUYA"],["新宿","しんじゅく","SHINJUKU"],["中野","なかの","NAKANO"],["高円寺","こうえんじ","KOENJI"],["阿佐ケ谷","あさがや","ASAGAYA"],["荻窪","おぎくぼ","OGIKUBO"],["西荻窪","にしおぎくぼ","NISHI-OGIKUBO"],["吉祥寺","きちじょうじ","KICHIJOJI"],["三鷹","みたか","MITAKA"],["武蔵境","むさしさかい","MUSASHI-SAKAI"],["東小金井","ひがしこがねい","HIGASHI-KOGANEI"],["武蔵小金井","むさしこがねい","MUSASHI-KOGANEI"],["国分寺","こくぶんじ","KOKUBUNJI"],["西国分寺","にしこくぶんじ","NISHI-KOKUBUNJI"],["国立","くにたち","KUNITACHI"],["立川","たちかわ","TACHIKAWA"],["日野","ひの","HINO"],["豊田","とよだ","TOYODA"],["八王子","はちおうじ","HACHIOJI"],["西八王子","にしはちおうじ","NISHI-HACHIOJI"],["高尾","たかお","TAKAO"]]},
-{"name":"京浜東北線","color":"#00b2e5","loop":false,"under":false,"st":[["大宮","おおみや","OMIYA"],["さいたま新都心","さいたましんとしん","SAITAMA-SHINTOSHIN"],["与野","よの","YONO"],["北浦和","きたうらわ","KITA-URAWA"],["浦和","うらわ","URAWA"],["南浦和","みなみうらわ","MINAMI-URAWA"],["蕨","わらび","WARABI"],["西川口","にしかわぐち","NISHI-KAWAGUCHI"],["川口","かわぐち","KAWAGUCHI"],["赤羽","あかばね","AKABANE"],["東十条","ひがしじゅうじょう","HIGASHI-JUJO"],["王子","おうじ","OJI"],["上中里","かみなかざと","KAMI-NAKAZATO"],["田端","たばた","TABATA"],["西日暮里","にしにっぽり","NISHI-NIPPORI"],["日暮里","にっぽり","NIPPORI"],["鶯谷","うぐいすだに","UGUISUDANI"],["上野","うえの","UENO"],["御徒町","おかちまち","OKACHIMACHI"],["秋葉原","あきはばら","AKIHABARA"],["神田","かんだ","KANDA"],["東京","とうきょう","TOKYO"],["有楽町","ゆうらくちょう","YURAKUCHO"],["新橋","しんばし","SHIMBASHI"],["浜松町","はままつちょう","HAMAMATSUCHO"],["田町","たまち","TAMACHI"],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY"],["品川","しながわ","SHINAGAWA"],["大井町","おおいまち","OIMACHI"],["大森","おおもり","OMORI"],["蒲田","かまた","KAMATA"],["川崎","かわさき","KAWASAKI"],["鶴見","つるみ","TSURUMI"],["新子安","しんこやす","SHIN-KOYASU"],["東神奈川","ひがしかながわ","HIGASHI-KANAGAWA"],["横浜","よこはま","YOKOHAMA"],["桜木町","さくらぎちょう","SAKURAGICHO"],["関内","かんない","KANNAI"],["石川町","いしかわちょう","ISHIKAWACHO"],["山手","やまて","YAMATE"],["根岸","ねぎし","NEGISHI"],["磯子","いそご","ISOGO"],["新杉田","しんすぎた","SHIN-SUGITA"],["洋光台","ようこうだい","YOKODAI"],["港南台","こうなんだい","KONANDAI"],["本郷台","ほんごうだい","HONGODAI"],["大船","おおふな","OFUNA"]]}
+{"name":"有楽町線","color":"#c1a470","loop":false,"under":true,"page":"有楽町線","height":3838,"pos":{"和光市":[242,130],"地下鉄成増":[372,130],"地下鉄赤塚":[501,130],"平和台":[631,130],"氷川台":[760,130],"小竹向原":[890,214],"千川":[1103,130],"要町":[1233,130],"池袋":[1362,130],"東池袋":[1492,130],"護国寺":[1621,130],"江戸川橋":[1751,130],"飯田橋":[1880,130],"市ケ谷":[2010,130],"麹町":[2139,130],"永田町":[2269,130],"桜田門":[2398,130],"有楽町":[2528,130],"銀座一丁目":[2657,130],"新富町":[2787,130],"月島":[2916,130],"豊洲":[3046,130],"辰巳":[3175,130],"新木場":[3305,88]},"st":[["和光市","わこうし","WAKOSHI",[["東武東上線","とうぶとうじょうせん"],["副都心線","ふくとしんせん"]]],["地下鉄成増","ちかてつなります","CHIKATETSU-NARIMASU",[]],["地下鉄赤塚","ちかてつあかつか","CHIKATETSU-AKATSUKA",[]],["平和台","へいわだい","HEIWADAI",[]],["氷川台","ひかわだい","HIKAWADAI",[]],["小竹向原","こたけむかいはら","KOTAKE-MUKAIHARA",[["副都心線","ふくとしんせん"],["西武有楽町線","せいぶゆうらくちょうせん"]]],["千川","せんかわ","SENKAWA",[]],["要町","かなめちょう","KANAMECHO",[]],["池袋","いけぶくろ","IKEBUKURO",[["山手線","やまのてせん"],["丸ノ内線","まるのうちせん"],["副都心線","ふくとしんせん"],["東武東上線","とうぶとうじょうせん"],["西武池袋線","せいぶいけぶくろせん"]]],["東池袋","ひがしいけぶくろ","HIGASHI-IKEBUKURO",[]],["護国寺","ごこくじ","GOKOKUJI",[]],["江戸川橋","えどがわばし","EDOGAWABASHI",[]],["飯田橋","いいだばし","IIDABASHI",[["東西線","とうざいせん"],["南北線","なんぼくせん"],["都営大江戸線","とえいおおえどせん"],["中央・総武線","ちゅうおう・そうぶせん"]]],["市ケ谷","いちがや","ICHIGAYA",[["南北線","なんぼくせん"],["都営新宿線","とえいしんじゅくせん"],["中央・総武線","ちゅうおう・そうぶせん"]]],["麹町","こうじまち","KOJIMACHI",[]],["永田町","ながたちょう","NAGATACHO",[["半蔵門線","はんぞうもんせん"],["南北線","なんぼくせん"]]],["桜田門","さくらだもん","SAKURADAMON",[]],["有楽町","ゆうらくちょう","YURAKUCHO",[["山手線","やまのてせん"],["日比谷線（徒歩圏）","ひびやせん"]]],["銀座一丁目","ぎんざいっちょうめ","GINZA-ITCHOME",[]],["新富町","しんとみちょう","SHINTOMICHO",[]],["月島","つきしま","TSUKISHIMA",[["都営大江戸線","とえいおおえどせん"]]],["豊洲","とよす","TOYOSU",[["ゆりかもめ","ゆりかもめ"]]],["辰巳","たつみ","TATSUMI",[]],["新木場","しんきば","SHIN-KIBA",[["りんかい線","りんかいせん"],["京葉線","けいようせん"]]]]},
+{"name":"丸ノ内線","color":"#f62e36","loop":false,"under":true,"page":"丸ノ内線","height":4308,"pos":{"荻窪":[3344,130],"南阿佐ケ谷":[3215,130],"新高円寺":[3085,130],"東高円寺":[2956,130],"新中野":[2826,130],"中野坂上":[2613,214],"西新宿":[2483,130],"新宿":[2354,130],"新宿三丁目":[2224,130],"新宿御苑前":[2095,130],"四谷三丁目":[1965,130],"四ツ谷":[1836,130],"赤坂見附":[1706,130],"国会議事堂前":[1577,130],"霞ケ関":[1447,130],"銀座":[1318,130],"東京":[1188,130],"大手町":[1059,130],"淡路町":[929,130],"御茶ノ水":[800,130],"本郷三丁目":[670,130],"後楽園":[541,130],"茗荷谷":[501,40],"新大塚":[372,130],"池袋":[242,130]},"st":[["荻窪","おぎくぼ","OGIKUBO",[["中央線","ちゅうおうせん"]]],["南阿佐ケ谷","みなみあさがや","MINAMI-ASAGAYA",[]],["新高円寺","しんこうえんじ","SHIN-KOENJI",[]],["東高円寺","ひがしこうえんじ","HIGASHI-KOENJI",[]],["新中野","しんなかの","SHIN-NAKANO",[]],["中野坂上","なかのさかうえ","NAKANO-SAKAUE",[["都営大江戸線","とえいおおえどせん"]]],["西新宿","にししんじゅく","NISHI-SHINJUKU",[]],["新宿","しんじゅく","SHINJUKU",[["山手線","やまのてせん"],["中央線","ちゅうおうせん"],["小田急線","おだきゅうせん"],["京王線","けいおうせん"],["都営新宿線","とえいしんじゅくせん"],["大江戸線","おおえどせん"]]],["新宿三丁目","しんじゅくさんちょうめ","SHINJUKU-SANCHOME",[["副都心線","ふくとしんせん"],["都営新宿線","とえいしんじゅくせん"]]],["新宿御苑前","しんじゅくぎょえんまえ","SHINJUKU-GYOEMMAE",[]],["四谷三丁目","よつやさんちょうめ","YOTSUYA-SANCHOME",[]],["四ツ谷","よつや","YOTSUYA",[["中央線","ちゅうおうせん"],["南北線","なんぼくせん"]]],["赤坂見附","あかさかみつけ","AKASAKA-MITSUKE",[["銀座線","ぎんざせん"]]],["国会議事堂前","こっかいぎじどうまえ","KOKKAI-GIJIDOMAE",[["千代田線","ちよだせん"]]],["霞ケ関","かすみがせき","KASUMIGASEKI",[["日比谷線","ひびやせん"],["千代田線","ちよだせん"]]],["銀座","ぎんざ","GINZA",[["銀座線","ぎんざせん"],["日比谷線","ひびやせん"]]],["東京","とうきょう","TOKYO",[["山手線","やまのてせん"],["中央線","ちゅうおうせん"],["東海道新幹線","とうかいどうしんかんせん"]]],["大手町","おおてまち","OTEMACHI",[["東西線","とうざいせん"],["千代田線","ちよだせん"],["半蔵門線","はんぞうもんせん"],["三田線","みたせん"]]],["淡路町","あわじちょう","AWAJICHO",[["新宿線（小川町）","しんじゅくせん（おがわまち）"]]],["御茶ノ水","おちゃのみず","OCHANOMIZU",[["中央線","ちゅうおうせん"],["総武線（各停）","そうぶせん"]]],["本郷三丁目","ほんごうさんちょうめ","HONGO-SANCHOME",[["都営大江戸線","とえいおおえどせん"]]],["後楽園","こうらくえん","KORAKUEN",[["南北線","なんぼくせん"],["都営大江戸線（春日）","とえいおおえどせん（かすが）"]]],["茗荷谷","みょうがだに","MYOGADANI",[]],["新大塚","しんおおつか","SHIN-OTSUKA",[]],["池袋","いけぶくろ","IKEBUKURO",[["山手線","やまのてせん"],["有楽町線","ゆうらくちょうせん"],["副都心線","ふくとしんせん"],["東武東上線","とうぶとうじょうせん"],["西武池袋線","せいぶいけぶくろせん"]]]]},
+{"name":"山手線","color":"#1a8f4b","loop":true,"under":false,"page":"山手線","height":4584,"pos":{"東京":[273,128],"有楽町":[4141,128],"新橋":[4013,128],"浜松町":[3886,128],"田町":[3758,128],"高輪ゲートウェイ":[3631,128],"品川":[3503,128],"大崎":[3296,208],"五反田":[3168,128],"目黒":[3041,128],"恵比寿":[2911,130],"渋谷":[2784,128],"原宿":[2656,128],"代々木":[2529,128],"新宿":[2401,128],"新大久保":[2274,128],"高田馬場":[2144,130],"目白":[2017,128],"池袋":[1809,208],"大塚":[1682,128],"巣鴨":[1554,128],"駒込":[1425,130],"田端":[1297,128],"西日暮里":[1170,128],"日暮里":[1040,130],"鶯谷":[911,130],"上野":[783,128],"御徒町":[656,128],"秋葉原":[528,128],"神田":[401,128]},"st":[["東京","とうきょう","TOKYO",[["丸ノ内線","まるのうちせん"],["中央線","ちゅうおうせん"],["京葉線","けいようせん"],["東海道新幹線","とうかいどうしんかんせん"],["東北・北海道新幹線","とうほく・ほっかいどうしんかんせん"],["上越新幹線","じょうえつしんかんせん"],["北陸新幹線","ほくりくしんかんせん"]]],["有楽町","ゆうらくちょう","YURAKUCHO",[["有楽町線","ゆうらくちょうせん"],["日比谷線（徒歩圏）","ひびやせん"]]],["新橋","しんばし","SHIMBASHI",[["銀座線","ぎんざせん"],["浅草線","あさくさせん"],["ゆりかもめ","ゆりかもめ"]]],["浜松町","はままつちょう","HAMAMATSUCHO",[["東京モノレール","とうきょうものれーる"],["大江戸線（大門）","おおえどせん（だいもん）"]]],["田町","たまち","TAMACHI",[["三田線（三田）","みたせん（みた）"],["浅草線（三田）","あさくさせん（みた）"]]],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY",[["京浜東北線","けいひんとうほくせん"]]],["品川","しながわ","SHINAGAWA",[["東海道新幹線","とうかいどうしんかんせん"],["京急線","けいきゅうせん"],["横須賀線","よこすかせん"],["京浜東北線","けいひんとうほくせん"]]],["大崎","おおさき","OSAKI",[["りんかい線","りんかいせん"],["湘南新宿ライン","しょうなんしんじゅくらいん"]]],["五反田","ごたんだ","GOTANDA",[["浅草線","あさくさせん"],["東急池上線","とうきゅういけがみせん"]]],["目黒","めぐろ","MEGURO",[["南北線","なんぼくせん"],["三田線","みたせん"],["東急目黒線","とうきゅうめぐろせん"]]],["恵比寿","えびす","EBISU",[["日比谷線","ひびやせん"]]],["渋谷","しぶや","SHIBUYA",[["銀座線","ぎんざせん"],["半蔵門線","はんぞうもんせん"],["副都心線","ふくとしんせん"],["東急東横線","とうきゅうとうよこせん"],["田園都市線","でんえんとしせん"],["井の頭線","いのかしらせん"]]],["原宿","はらじゅく","HARAJUKU",[["千代田線（明治神宮前）","ちよだせん（めいじじんぐうまえ）"],["副都心線（明治神宮前）","ふくとしんせん（めいじじんぐうまえ）"]]],["代々木","よよぎ","YOYOGI",[["大江戸線","おおえどせん"],["中央・総武線","ちゅうおう・そうぶせん"]]],["新宿","しんじゅく","SHINJUKU",[["丸ノ内線","まるのうちせん"],["副都心線","ふくとしんせん"],["都営新宿線","とえいしんじゅくせん"],["大江戸線","おおえどせん"],["小田急線","おだきゅうせん"],["京王線","けいおうせん"]]],["新大久保","しんおおくぼ","SHIN-OKUBO",[]],["高田馬場","たかだのばば","TAKADANOBABA",[["東西線","とうざいせん"],["西武新宿線","せいぶしんじゅくせん"]]],["目白","めじろ","MEJIRO",[]],["池袋","いけぶくろ","IKEBUKURO",[["丸ノ内線","まるのうちせん"],["有楽町線","ゆうらくちょうせん"],["副都心線","ふくとしんせん"],["東武東上線","とうぶとうじょうせん"],["西武池袋線","せいぶいけぶくろせん"]]],["大塚","おおつか","OTSUKA",[["都電荒川線","とでんあらかわせん"]]],["巣鴨","すがも","SUGAMO",[["三田線","みたせん"]]],["駒込","こまごめ","KOMAGOME",[["南北線","なんぼくせん"]]],["田端","たばた","TABATA",[["京浜東北線","けいひんとうほくせん"]]],["西日暮里","にしにっぽり","NISHI-NIPPORI",[["千代田線","ちよだせん"],["日暮里・舎人ライナー","にっぽり・とねりらいなー"]]],["日暮里","にっぽり","NIPPORI",[["京成本線","けいせいほんせん"],["日暮里・舎人ライナー","にっぽり・とねりらいなー"]]],["鶯谷","うぐいすだに","UGUISUDANI",[]],["上野","うえの","UENO",[["銀座線","ぎんざせん"],["日比谷線","ひびやせん"],["京成本線","けいせいほんせん"],["東北・北海道新幹線","とうほく・ほっかいどうしんかんせん"],["上越新幹線","じょうえつしんかんせん"],["北陸新幹線","ほくりくしんかんせん"]]],["御徒町","おかちまち","OKACHIMACHI",[["大江戸線（上野御徒町）","おおえどせん（うえのおかちまち）"],["銀座線（上野広小路）","ぎんざせん（うえのひろこうじ）"],["日比谷線（仲御徒町）","ひびやせん（なかおかちまち）"]]],["秋葉原","あきはばら","AKIHABARA",[["日比谷線","ひびやせん"],["つくばエクスプレス","つくばえくすぷれす"],["中央・総武線","ちゅうおう・そうぶせん"]]],["神田","かんだ","KANDA",[["銀座線","ぎんざせん"],["中央線","ちゅうおうせん"]]]]},
+{"name":"中央線","color":"#f15a22","loop":false,"under":false,"page":"中央快速線","height":4399,"pos":{"東京":[273,128],"神田":[401,128],"御茶ノ水":[528,128],"四ツ谷":[656,128],"新宿":[783,208],"中野":[991,168],"高円寺":[1158,128],"阿佐ケ谷":[1286,130],"荻窪":[1415,128],"西荻窪":[1543,128],"吉祥寺":[1670,128],"三鷹":[1798,214],"武蔵境":[2011,128],"東小金井":[2139,168],"武蔵小金井":[2306,212],"国分寺":[2518,214],"西国分寺":[2731,130],"国立":[2861,168],"立川":[3028,208],"日野":[3236,128],"豊田":[3363,214],"八王子":[3577,172],"西八王子":[3748,128],"高尾":[3876,208]},"st":[["東京","とうきょう","TOKYO",[["山手線","やまのてせん"],["丸ノ内線","まるのうちせん"],["東海道新幹線","とうかいどうしんかんせん"]]],["神田","かんだ","KANDA",[["山手線","やまのてせん"],["銀座線","ぎんざせん"]]],["御茶ノ水","おちゃのみず","OCHANOMIZU",[["丸ノ内線","まるのうちせん"],["総武線（各停）","そうぶせん"]]],["四ツ谷","よつや","YOTSUYA",[["丸ノ内線","まるのうちせん"],["南北線","なんぼくせん"]]],["新宿","しんじゅく","SHINJUKU",[["山手線","やまのてせん"],["丸ノ内線","まるのうちせん"],["小田急線","おだきゅうせん"],["京王線","けいおうせん"],["都営新宿線","とえいしんじゅくせん"],["大江戸線","おおえどせん"]]],["中野","なかの","NAKANO",[["東西線","とうざいせん"]]],["高円寺","こうえんじ","KOENJI",[]],["阿佐ケ谷","あさがや","ASAGAYA",[]],["荻窪","おぎくぼ","OGIKUBO",[["丸ノ内線","まるのうちせん"]]],["西荻窪","にしおぎくぼ","NISHI-OGIKUBO",[]],["吉祥寺","きちじょうじ","KICHIJOJI",[["京王井の頭線","けいおういのかしらせん"]]],["三鷹","みたか","MITAKA",[]],["武蔵境","むさしさかい","MUSASHI-SAKAI",[["西武多摩川線","せいぶたまがわせん"]]],["東小金井","ひがしこがねい","HIGASHI-KOGANEI",[]],["武蔵小金井","むさしこがねい","MUSASHI-KOGANEI",[]],["国分寺","こくぶんじ","KOKUBUNJI",[["西武国分寺線","せいぶこくぶんじせん"],["西武多摩湖線","せいぶたまこせん"]]],["西国分寺","にしこくぶんじ","NISHI-KOKUBUNJI",[["武蔵野線","むさしのせん"]]],["国立","くにたち","KUNITACHI",[]],["立川","たちかわ","TACHIKAWA",[["青梅線","おうめせん"],["南武線","なんぶせん"],["多摩モノレール","たまものれーる"]]],["日野","ひの","HINO",[]],["豊田","とよだ","TOYODA",[]],["八王子","はちおうじ","HACHIOJI",[["横浜線","よこはません"],["京王線（京王八王子）","けいおうせん（けいおうはちおうじ）"]]],["西八王子","にしはちおうじ","NISHI-HACHIOJI",[]],["高尾","たかお","TAKAO",[["京王高尾線","けいおうたかおせん"]]]]},
+{"name":"京浜東北線","color":"#00b2e5","loop":false,"under":false,"page":"京浜東北・根岸線","height":7008,"pos":{"大宮":[273,130],"さいたま新都心":[403,128],"与野":[530,130],"北浦和":[660,128],"浦和":[787,130],"南浦和":[917,208],"蕨":[1124,128],"西川口":[1252,128],"川口":[1379,128],"赤羽":[1507,130],"東十条":[1636,208],"王子":[1844,128],"上中里":[1971,128],"田端":[2099,128],"西日暮里":[2226,128],"日暮里":[2354,130],"鶯谷":[2483,130],"上野":[2613,128],"御徒町":[2740,128],"秋葉原":[2868,128],"神田":[2995,128],"東京":[3123,128],"有楽町":[3250,128],"新橋":[3378,128],"浜松町":[3505,128],"田町":[3633,128],"高輪ゲートウェイ":[3760,128],"品川":[3888,170],"大井町":[4057,128],"大森":[4185,128],"蒲田":[4312,214],"川崎":[4526,128],"鶴見":[4653,128],"新子安":[4781,128],"東神奈川":[4908,212],"横浜":[5120,128],"桜木町":[5247,168],"関内":[5415,130],"石川町":[5544,128],"山手":[5672,128],"根岸":[5799,128],"磯子":[5927,128],"新杉田":[6054,128],"洋光台":[6182,128],"港南台":[6309,128],"本郷台":[6437,128],"大船":[6564,128]},"st":[["大宮","おおみや","OMIYA",[["埼京線","さいきょうせん"],["宇都宮線","うつのみやせん"],["高崎線","たかさきせん"],["東武アーバンパークライン","とうぶあーばんぱーくらいん"],["ニューシャトル","にゅーしゃとる"],["新幹線","しんかんせん"]]],["さいたま新都心","さいたましんとしん","SAITAMA-SHINTOSHIN",[["宇都宮線","うつのみやせん"],["高崎線","たかさきせん"]]],["与野","よの","YONO",[]],["北浦和","きたうらわ","KITA-URAWA",[]],["浦和","うらわ","URAWA",[["宇都宮線","うつのみやせん"],["高崎線","たかさきせん"],["湘南新宿ライン","しょうなんしんじゅくらいん"]]],["南浦和","みなみうらわ","MINAMI-URAWA",[["武蔵野線","むさしのせん"]]],["蕨","わらび","WARABI",[]],["西川口","にしかわぐち","NISHI-KAWAGUCHI",[]],["川口","かわぐち","KAWAGUCHI",[]],["赤羽","あかばね","AKABANE",[["埼京線","さいきょうせん"],["宇都宮線","うつのみやせん"],["高崎線","たかさきせん"],["湘南新宿ライン","しょうなんしんじゅくらいん"]]],["東十条","ひがしじゅうじょう","HIGASHI-JUJO",[]],["王子","おうじ","OJI",[["南北線","なんぼくせん"],["都電荒川線","とでんあらかわせん"]]],["上中里","かみなかざと","KAMI-NAKAZATO",[]],["田端","たばた","TABATA",[["山手線","やまのてせん"]]],["西日暮里","にしにっぽり","NISHI-NIPPORI",[["山手線","やまのてせん"],["千代田線","ちよだせん"],["日暮里・舎人ライナー","にっぽり・とねりらいなー"]]],["日暮里","にっぽり","NIPPORI",[["山手線","やまのてせん"],["常磐線","じょうばんせん"],["京成線","けいせいせん"],["日暮里・舎人ライナー","にっぽり・とねりらいなー"]]],["鶯谷","うぐいすだに","UGUISUDANI",[["山手線","やまのてせん"]]],["上野","うえの","UENO",[["山手線","やまのてせん"],["銀座線","ぎんざせん"],["日比谷線","ひびやせん"],["宇都宮線","うつのみやせん"],["高崎線","たかさきせん"],["常磐線","じょうばんせん"],["新幹線","しんかんせん"]]],["御徒町","おかちまち","OKACHIMACHI",[["山手線","やまのてせん"],["銀座線","ぎんざせん"],["日比谷線","ひびやせん"],["都営大江戸線","とえいおおえどせん"]]],["秋葉原","あきはばら","AKIHABARA",[["山手線","やまのてせん"],["総武線","そうぶせん"],["日比谷線","ひびやせん"],["つくばエクスプレス","つくばえくすぷれす"]]],["神田","かんだ","KANDA",[["山手線","やまのてせん"],["中央線","ちゅうおうせん"],["銀座線","ぎんざせん"]]],["東京","とうきょう","TOKYO",[["山手線","やまのてせん"],["中央線","ちゅうおうせん"],["東海道線","とうかいどうせん"],["京葉線","けいようせん"],["丸ノ内線","まるのうちせん"],["新幹線","しんかんせん"]]],["有楽町","ゆうらくちょう","YURAKUCHO",[["山手線","やまのてせん"],["有楽町線","ゆうらくちょうせん"],["日比谷線","ひびやせん"]]],["新橋","しんばし","SHIMBASHI",[["山手線","やまのてせん"],["東海道線","とうかいどうせん"],["銀座線","ぎんざせん"],["都営浅草線","とえいあさくさせん"],["ゆりかもめ","ゆりかもめ"]]],["浜松町","はままつちょう","HAMAMATSUCHO",[["山手線","やまのてせん"],["東京モノレール","とうきょうものれーる"],["都営浅草線","とえいあさくさせん"],["都営大江戸線","とえいおおえどせん"]]],["田町","たまち","TAMACHI",[["山手線","やまのてせん"],["都営浅草線","とえいあさくさせん"],["都営三田線","とえいみたせん"]]],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY",[["山手線","やまのてせん"]]],["品川","しながわ","SHINAGAWA",[["山手線","やまのてせん"],["東海道線","とうかいどうせん"],["横須賀線","よこすかせん"],["京急線","けいきゅうせん"],["新幹線","しんかんせん"]]],["大井町","おおいまち","OIMACHI",[["東急大井町線","とうきゅうおおいまちせん"],["りんかい線","りんかいせん"]]],["大森","おおもり","OMORI",[]],["蒲田","かまた","KAMATA",[["東急池上線","とうきゅういけがみせん"],["東急多摩川線","とうきゅうたまがわせん"]]],["川崎","かわさき","KAWASAKI",[["東海道線","とうかいどうせん"],["南武線","なんぶせん"],["京急線","けいきゅうせん"]]],["鶴見","つるみ","TSURUMI",[["鶴見線","つるみせん"]]],["新子安","しんこやす","SHIN-KOYASU",[["京急線","けいきゅうせん"]]],["東神奈川","ひがしかながわ","HIGASHI-KANAGAWA",[["横浜線","よこはません"]]],["横浜","よこはま","YOKOHAMA",[["東海道線","とうかいどうせん"],["横須賀線","よこすかせん"],["東急東横線","とうきゅうとうよこせん"],["京急線","けいきゅうせん"],["相鉄線","そうてつせん"],["みなとみらい線","みなとみらいせん"],["横浜市営地下鉄","よこはましえいちかてつ"]]],["桜木町","さくらぎちょう","SAKURAGICHO",[["横浜市営地下鉄","よこはましえいちかてつ"]]],["関内","かんない","KANNAI",[["横浜市営地下鉄","よこはましえいちかてつ"]]],["石川町","いしかわちょう","ISHIKAWACHO",[]],["山手","やまて","YAMATE",[]],["根岸","ねぎし","NEGISHI",[]],["磯子","いそご","ISOGO",[]],["新杉田","しんすぎた","SHIN-SUGITA",[["シーサイドライン","しーさいどらいん"]]],["洋光台","ようこうだい","YOKODAI",[]],["港南台","こうなんだい","KONANDAI",[]],["本郷台","ほんごうだい","HONGODAI",[]],["大船","おおふな","OFUNA",[["東海道線","とうかいどうせん"],["横須賀線","よこすかせん"],["湘南モノレール","しょうなんものれーる"]]]]}
 ];
 
 // ===== 寸法（SVG内の単位。高さ600固定、横は画面の比率に合わせて広がる） =====
@@ -87,7 +128,7 @@ const CAR = PITCH * 4;        // 1両 = 4ドア
 const CARS = [-1, 0, 1];      // 3両編成。進行方向は左
 const CENTER = PITCH / 2;     // 中央車両の中心。これで x=0 にドアが来る
 const FRONT_END = CENTER - CAR * 1.5, REAR_END = CENTER + CAR * 1.5;
-const TIME = { arriving:5, opening:1.3, melody:2.9, closing:1.5, departing:5, changing:1 };
+const TIME = { arriving:5, opening:1.3, closing:1.5, departing:5, changing:1 };
 
 const $ = id => document.getElementById(id);
 const stage = $("stage"), go = $("go"), led = $("led"), lineSel = $("line");
@@ -217,6 +258,46 @@ function drawSign(){
     </g>`;
 }
 
+// ===== 乗り換え・駅メロ =====
+// 駅メロは「どこでも駅メロ」の路線ページをそのまま表示し、外側の枠をスクロールして該当駅を見せる（本体アプリと同じ方式）
+const EXTRA = 800;
+const frameEl = $("frame"), scrollEl = $("scroll"), back2 = $("back2"), mark = $("mark");
+let shownPage = null, ownLoad = false;
+function loadPage(){
+  const url = `https://ekimero.com/lines/${encodeURIComponent(line.page)}/`;
+  shownPage = line.page; ownLoad = true;
+  back2.classList.remove("away");
+  frameEl.src = url; $("site").href = url;
+}
+function showInfo(smooth){
+  const [jp, , , transfers] = line.st[idx], pills = $("pills");
+  pills.replaceChildren(...(transfers.length ? transfers : [["—", ""]]).map(([name, kana]) => {
+    const e = document.createElement("span"); e.textContent = name;
+    if(kana){ const k = document.createElement("small"); k.textContent = kana; e.append(k); }
+    return e;
+  }));
+  pills.scrollLeft = 0;
+  back2.textContent = `↩ ${jp}駅に もどる`;
+  $("melo").classList.toggle("offline", !navigator.onLine);
+  if(!navigator.onLine){ shownPage = null; return; }
+  if(shownPage !== line.page || back2.classList.contains("away")){ loadPage(); smooth = false; }
+  const sc = scrollEl.clientWidth / 390, h = line.height + EXTRA, hit = line.pos[jp];
+  frameEl.style.height = h + "px";
+  $("canvas").style.transform = `scale(${sc})`;
+  $("canvas").style.marginBottom = (h * sc - h) + "px";
+  mark.style.display = hit ? "" : "none";
+  if(!hit) return;
+  mark.style.top = hit[0] - 6 + "px"; mark.style.height = hit[1] + 4 + "px";
+  scrollEl.scrollTo({ top:Math.max(0, (hit[0] - 14) * sc), behavior:smooth ? "smooth" : "auto" });
+}
+frameEl.addEventListener("load", () => {
+  if(!shownPage) return;
+  if(ownLoad){ ownLoad = false; return; }
+  back2.classList.add("away"); mark.style.display = "none"; scrollEl.scrollTo({ top:0 });   // 枠の中で別ページへ移動した
+});
+back2.addEventListener("click", () => showInfo(true));
+["online", "offline"].forEach(n => window.addEventListener(n, () => showInfo(false)));
+
 // ===== 音（すべてその場で合成） =====
 let ac, master, runGain, runFilter, motor, motorGain, muted = false;
 function initAudio(){
@@ -259,18 +340,6 @@ function hiss(len){
   g.gain.setValueAtTime(.16, n); g.gain.exponentialRampToValueAtTime(.001, n + len);
   b.connect(f).connect(g).connect(master); b.start(n); b.stop(n + len);
 }
-// 駅ごとに違うオリジナルの短いメロディ（駅番号から自動で作る）
-function stationMelody(){
-  const scale = [0, 2, 4, 7, 9, 12, 14, 16], root = 67 + (idx * 5) % 7;
-  let seed = idx * 37 + line.name.length * 11 + 5, p = seed % 5;
-  for(let i = 0; i < 9; i++){
-    note(root + scale[p], i * .25, i === 8 ? .9 : .5);
-    if(i % 2 === 0) note(root - 12 + scale[(i / 2) % 3], i * .25, .6, .1);
-    seed = (seed * 73 + 41) % 1009;
-    p = i === 7 ? 5 : Math.max(0, Math.min(7, p + [-2, -1, 1, 2, 3][seed % 5]));
-  }
-}
-
 // ===== 進行 =====
 const ease = u => u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
 const clamp = u => Math.max(0, Math.min(1, u));
@@ -282,7 +351,6 @@ function enter(p){
   if(p === "stopped"){ led.textContent = `${name}、${name}です`; setButton("ドアを あける", true); hiss(.5); }
   if(p === "opening"){ led.textContent = "ドアが ひらきます"; setButton("ひらいています…", false); [76, 79, 84].forEach((m, i) => note(m, i * .16, .5)); hiss(.7); }
   if(p === "open"){ led.textContent = "おのり ください"; setButton("はっしゃ！", true); }
-  if(p === "melody"){ led.textContent = "まもなく はっしゃします"; setButton("♪ ♪ ♪", false); stationMelody(); }
   if(p === "closing"){ led.textContent = "ドアが しまります ごちゅうい ください"; setButton("しまります…", false); [84, 79, 84, 79].forEach((m, i) => note(m, i * .17, .35)); }
   if(p === "departing"){ const n = neighbor(idx, dir) || neighbor(idx, -dir); led.textContent = `つぎは ${n[0]}`; setButton("しゅっぱつ しんこう！", false); }
   if(p === "changing") signSwapped = false;
@@ -292,7 +360,7 @@ function nextStation(){
   if(line.loop) idx = (idx + dir + n) % n;
   else { if(!line.st[idx + dir]) dir = -dir; idx += dir; }
 }
-const NEXT = { arriving:"stopped", opening:"open", melody:"closing", closing:"departing", departing:"changing", changing:"arriving" };
+const NEXT = { arriving:"stopped", opening:"open", closing:"departing", departing:"changing", changing:"arriving" };
 
 function render(){
   const u = TIME[phase] ? clamp(t / TIME[phase]) : 0;
@@ -301,10 +369,10 @@ function render(){
   if(phase === "arriving"){ x = (W / 2 + 60 - FRONT_END) * (1 - u) ** 2; v = 1 - u; }   // 一定の減速
   if(phase === "departing"){ x = -(REAR_END + W / 2 + 60) * u ** 2; v = u; }            // 一定の加速
   if(phase === "opening"){ home = ease(clamp(u * 1.25)); door = ease(clamp(u * 1.25 - .25)); }
-  if(phase === "open" || phase === "melody") home = door = 1;
+  if(phase === "open") home = door = 1;
   if(phase === "closing"){ door = 1 - ease(clamp(u * 1.35 - .1)); home = 1 - ease(clamp(u * 1.35 - .35)); }
   if(phase === "changing"){
-    if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); }
+    if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); showInfo(true); }
     const far = W / 2 + 200;
     signX = u < .5 ? -far * (u * 2) ** 2 : far * (1 - (u * 2 - 1)) ** 2;
   }
@@ -314,7 +382,7 @@ function render(){
   $("sign").setAttribute("transform", `translate(${signX} 0)`);
   const mv = (list, d) => list.forEach(e => e.setAttribute("transform", `translate(${d} 0)`));
   mv(parts.tl, -57 * door); mv(parts.tr, 57 * door); mv(parts.hl, -72 * home); mv(parts.hr, 72 * home);
-  const blink = phase === "opening" || phase === "open" || phase === "melody" || (phase === "closing" && Math.floor(t * 6) % 2 === 0);
+  const blink = phase === "opening" || phase === "open" || (phase === "closing" && Math.floor(t * 6) % 2 === 0);
   parts.lamp.forEach(e => e.setAttribute("fill", blink ? "#ff5a36" : "#59636d"));
   runSound(v);
 }
@@ -328,14 +396,15 @@ function frame(now){
 }
 
 // ===== 操作 =====
+const TOP = 24, VIEW = 576;     // 天井の上端を少し切って、看板と電車を大きく見せる
 function resize(){
   const r = stage.getBoundingClientRect();
-  W = Math.max(360, 600 * r.width / Math.max(1, r.height));
-  // 縦長の画面でも看板(幅330)が収まるよう最低360。余った縦はホームの床側に割り当てる
+  if(!r.width || !r.height) return;
+  W = Math.max(360, VIEW * r.width / r.height);
   const h = W * r.height / r.width;
-  stage.setAttribute("viewBox", `${-W / 2} 0 ${W} ${h}`);
+  stage.setAttribute("viewBox", `${-W / 2} ${TOP} ${W} ${h}`);
   drawScene();
-  if(h > 600) $("front").insertAdjacentHTML("beforeend", `<rect x="${-W}" y="599" width="${W * 2}" height="${h - 598}" fill="#8f979d"/>`);
+  if(h > VIEW) $("front").insertAdjacentHTML("beforeend", `<rect x="${-W}" y="599" width="${W * 2}" height="${h}" fill="#8f979d"/>`);
   render();
 }
 function loadLine(i){
@@ -344,7 +413,7 @@ function loadLine(i){
   line.ink = (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
   document.documentElement.style.setProperty("--line", line.color);
   document.documentElement.style.setProperty("--on-line", line.ink);
-  drawSign(); resize();
+  drawSign(); resize(); showInfo(false);
 }
 LINES.forEach((l, i) => lineSel.add(new Option(l.name, i)));
 lineSel.addEventListener("change", () => { loadLine(+lineSel.value); if(phase !== "ready") enter("arriving"); render(); });
@@ -352,7 +421,7 @@ go.addEventListener("click", () => {
   initAudio();
   if(phase === "ready") enter("arriving");
   else if(phase === "stopped") enter("opening");
-  else if(phase === "open") enter("melody");
+  else if(phase === "open") enter("closing");
 });
 $("mute").addEventListener("click", e => {
   muted = !muted;
@@ -361,7 +430,8 @@ $("mute").addEventListener("click", e => {
   e.currentTarget.setAttribute("aria-pressed", muted);
 });
 document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? ac.suspend() : ac.resume(); });
-window.addEventListener("resize", resize);
+let lastWidth = innerWidth;
+window.addEventListener("resize", () => { resize(); if(innerWidth !== lastWidth){ lastWidth = innerWidth; if(!back2.classList.contains("away")) showInfo(false); } });
 loadLine(0);
 requestAnimationFrame(n => { prev = n; frame(n); });
 </script>

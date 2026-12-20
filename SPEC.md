@@ -204,11 +204,14 @@ masterData = {
 公開URL: https://matsuiimlab-afk.github.io/train-app/demo/
 
 - 駅の看板の下に電車が到着 → ボタンでドアとホームドアが開く → 発車 → 次の駅、を繰り返す。
-- 絵はSVG、動きは `requestAnimationFrame`、音（走行音・チャイム・駅ごとのオリジナルメロディ）は
-  Web Audio でその場で合成。外部ファイルは使わない。
-- 状態は `phase`（arriving→stopped→opening→open→melody→closing→departing→changing）で管理し、
+- 絵はSVG、動きは `requestAnimationFrame`、音（走行音・ドアチャイム）は Web Audio でその場で合成。
+- 看板の駅に合わせて「のりかえ」（横スクロール）と「♪ 駅メロ」（本体と同じ、どこでも駅メロの
+  路線ページの埋め込み＋該当駅の枠＋「もどる」ボタン）を表示する。発車メロディは駅メロの枠の ▶ で鳴らす。
+- 「はっしゃ！」はドアが閉まって出発するだけ。横長の画面では左に電車、右に乗り換え・駅メロを並べる。
+- 状態は `phase`（arriving→stopped→opening→open→closing→departing→changing）で管理し、
   各段階の秒数は `TIME`。
-- 駅データ `LINES` は本体の `masterData` からコピーした5路線分（本体を変えても自動では反映されない）。
+- 駅データ `LINES` は本体の `masterData` からコピーした5路線分で、乗り換えと
+  駅メロ枠の位置も含む（本体や `tools/measure_ekimero.py` の結果を変えても自動では反映されない）。
 - `sw.js` はページごとに別のキーで保存し、デモが本体のオフライン用データを上書きしないようにしている。
 
 ## PWA / オフライン対応
