@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202b">
+<title>でんしゃが くるよ（デモ）</title>
+<style>
+  :root{ --line:#c1a470; --on-line:#111; --panel:#16202b; --text:#f2f5f8; }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    background:var(--panel); color:var(--text);
+    font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none;
+  }
+  .bar{ display:flex; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 10px; }
+  .bar select,.bar button{
+    font:inherit; font-size:16px; font-weight:700; color:var(--text);
+    min-height:44px; border-radius:12px; border:1px solid #3a4a5b; background:#22303e; padding:0 12px;
+  }
+  .bar select{ flex:1; min-width:0; }
+  #stage{ flex:1; min-height:0; width:100%; display:block; }
+  .panel{ padding:12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  #led{
+    height:34px; line-height:34px; margin-bottom:12px; border-radius:6px; padding:0 12px;
+    background:#05080b; color:#ffb648; text-align:center; font-weight:700; font-size:16px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #go{
+    display:block; width:100%; max-width:520px; margin:0 auto; min-height:76px;
+    font:inherit; font-size:26px; font-weight:800; border:0; border-radius:20px; cursor:pointer;
+    background:var(--line); color:var(--on-line); box-shadow:0 6px 0 rgba(0,0,0,.45);
+  }
+  #go:active:not(:disabled){ transform:translateY(5px); box-shadow:0 1px 0 rgba(0,0,0,.45); }
+  #go:disabled{ background:#2c3a48; color:#93a3b3; box-shadow:none; cursor:default; }
+  button:focus-visible,select:focus-visible{ outline:3px solid #fff; outline-offset:2px; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <select id="line" aria-label="路線を選ぶ"></select>
+    <button id="mute" type="button" aria-pressed="false">🔊 おと</button>
+  </div>
+
+  <svg id="stage" role="img" aria-label="駅のホームに電車が来る様子">
+    <defs>
+      <clipPath id="doorClip"><rect x="-59" y="270" width="118" height="184"/></clipPath>
+      <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f4f6f8"/><stop offset=".55" stop-color="#d5dbe1"/><stop offset="1" stop-color="#aeb7c0"/>
+      </linearGradient>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6db9e8"/><stop offset="1" stop-color="#d8eef8"/>
+      </linearGradient>
+      <pattern id="tile" width="46" height="26" patternUnits="userSpaceOnUse">
+        <rect width="46" height="26" fill="#b9c0c4"/><rect x="1" y="1" width="44" height="24" fill="#d3d8da"/>
+      </pattern>
+      <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="#f0c020"/><circle cx="8" cy="8" r="4" fill="#d9a90c"/>
+      </pattern>
+    </defs>
+    <g id="back"></g>
+    <g id="train"></g>
+    <g id="front"></g>
+    <g id="sign"></g>
+  </svg>
+
+  <div class="panel">
+    <div id="led" aria-live="polite">ボタンを おすと はじまるよ</div>
+    <button id="go" type="button">はじめる</button>
+  </div>
+
+<script>
+// 路線データは本体アプリ(../index.html)から取り込んだもの: [駅名, ふりがな, ローマ字]
+const LINES = [
+{"name":"有楽町線","color":"#c1a470","loop":false,"under":true,"st":[["和光市","わこうし","WAKOSHI"],["地下鉄成増","ちかてつなります","CHIKATETSU-NARIMASU"],["地下鉄赤塚","ちかてつあかつか","CHIKATETSU-AKATSUKA"],["平和台","へいわだい","HEIWADAI"],["氷川台","ひかわだい","HIKAWADAI"],["小竹向原","こたけむかいはら","KOTAKE-MUKAIHARA"],["千川","せんかわ","SENKAWA"],["要町","かなめちょう","KANAMECHO"],["池袋","いけぶくろ","IKEBUKURO"],["東池袋","ひがしいけぶくろ","HIGASHI-IKEBUKURO"],["護国寺","ごこくじ","GOKOKUJI"],["江戸川橋","えどがわばし","EDOGAWABASHI"],["飯田橋","いいだばし","IIDABASHI"],["市ケ谷","いちがや","ICHIGAYA"],["麹町","こうじまち","KOJIMACHI"],["永田町","ながたちょう","NAGATACHO"],["桜田門","さくらだもん","SAKURADAMON"],["有楽町","ゆうらくちょう","YURAKUCHO"],["銀座一丁目","ぎんざいっちょうめ","GINZA-ITCHOME"],["新富町","しんとみちょう","SHINTOMICHO"],["月島","つきしま","TSUKISHIMA"],["豊洲","とよす","TOYOSU"],["辰巳","たつみ","TATSUMI"],["新木場","しんきば","SHIN-KIBA"]]},
+{"name":"丸ノ内線","color":"#f62e36","loop":false,"under":true,"st":[["荻窪","おぎくぼ","OGIKUBO"],["南阿佐ケ谷","みなみあさがや","MINAMI-ASAGAYA"],["新高円寺","しんこうえんじ","SHIN-KOENJI"],["東高円寺","ひがしこうえんじ","HIGASHI-KOENJI"],["新中野","しんなかの","SHIN-NAKANO"],["中野坂上","なかのさかうえ","NAKANO-SAKAUE"],["西新宿","にししんじゅく","NISHI-SHINJUKU"],["新宿","しんじゅく","SHINJUKU"],["新宿三丁目","しんじゅくさんちょうめ","SHINJUKU-SANCHOME"],["新宿御苑前","しんじゅくぎょえんまえ","SHINJUKU-GYOEMMAE"],["四谷三丁目","よつやさんちょうめ","YOTSUYA-SANCHOME"],["四ツ谷","よつや","YOTSUYA"],["赤坂見附","あかさかみつけ","AKASAKA-MITSUKE"],["国会議事堂前","こっかいぎじどうまえ","KOKKAI-GIJIDOMAE"],["霞ケ関","かすみがせき","KASUMIGASEKI"],["銀座","ぎんざ","GINZA"],["東京","とうきょう","TOKYO"],["大手町","おおてまち","OTEMACHI"],["淡路町","あわじちょう","AWAJICHO"],["御茶ノ水","おちゃのみず","OCHANOMIZU"],["本郷三丁目","ほんごうさんちょうめ","HONGO-SANCHOME"],["後楽園","こうらくえん","KORAKUEN"],["茗荷谷","みょうがだに","MYOGADANI"],["新大塚","しんおおつか","SHIN-OTSUKA"],["池袋","いけぶくろ","IKEBUKURO"]]},
+{"name":"山手線","color":"#1a8f4b","loop":true,"under":false,"st":[["東京","とうきょう","TOKYO"],["有楽町","ゆうらくちょう","YURAKUCHO"],["新橋","しんばし","SHIMBASHI"],["浜松町","はままつちょう","HAMAMATSUCHO"],["田町","たまち","TAMACHI"],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY"],["品川","しながわ","SHINAGAWA"],["大崎","おおさき","OSAKI"],["五反田","ごたんだ","GOTANDA"],["目黒","めぐろ","MEGURO"],["恵比寿","えびす","EBISU"],["渋谷","しぶや","SHIBUYA"],["原宿","はらじゅく","HARAJUKU"],["代々木","よよぎ","YOYOGI"],["新宿","しんじゅく","SHINJUKU"],["新大久保","しんおおくぼ","SHIN-OKUBO"],["高田馬場","たかだのばば","TAKADANOBABA"],["目白","めじろ","MEJIRO"],["池袋","いけぶくろ","IKEBUKURO"],["大塚","おおつか","OTSUKA"],["巣鴨","すがも","SUGAMO"],["駒込","こまごめ","KOMAGOME"],["田端","たばた","TABATA"],["西日暮里","にしにっぽり","NISHI-NIPPORI"],["日暮里","にっぽり","NIPPORI"],["鶯谷","うぐいすだに","UGUISUDANI"],["上野","うえの","UENO"],["御徒町","おかちまち","OKACHIMACHI"],["秋葉原","あきはばら","AKIHABARA"],["神田","かんだ","KANDA"]]},
+{"name":"中央線","color":"#f15a22","loop":false,"under":false,"st":[["東京","とうきょう","TOKYO"],["神田","かんだ","KANDA"],["御茶ノ水","おちゃのみず","OCHANOMIZU"],["四ツ谷","よつや","YOTSUYA"],["新宿","しんじゅく","SHINJUKU"],["中野","なかの","NAKANO"],["高円寺","こうえんじ","KOENJI"],["阿佐ケ谷","あさがや","ASAGAYA"],["荻窪","おぎくぼ","OGIKUBO"],["西荻窪","にしおぎくぼ","NISHI-OGIKUBO"],["吉祥寺","きちじょうじ","KICHIJOJI"],["三鷹","みたか","MITAKA"],["武蔵境","むさしさかい","MUSASHI-SAKAI"],["東小金井","ひがしこがねい","HIGASHI-KOGANEI"],["武蔵小金井","むさしこがねい","MUSASHI-KOGANEI"],["国分寺","こくぶんじ","KOKUBUNJI"],["西国分寺","にしこくぶんじ","NISHI-KOKUBUNJI"],["国立","くにたち","KUNITACHI"],["立川","たちかわ","TACHIKAWA"],["日野","ひの","HINO"],["豊田","とよだ","TOYODA"],["八王子","はちおうじ","HACHIOJI"],["西八王子","にしはちおうじ","NISHI-HACHIOJI"],["高尾","たかお","TAKAO"]]},
+{"name":"京浜東北線","color":"#00b2e5","loop":false,"under":false,"st":[["大宮","おおみや","OMIYA"],["さいたま新都心","さいたましんとしん","SAITAMA-SHINTOSHIN"],["与野","よの","YONO"],["北浦和","きたうらわ","KITA-URAWA"],["浦和","うらわ","URAWA"],["南浦和","みなみうらわ","MINAMI-URAWA"],["蕨","わらび","WARABI"],["西川口","にしかわぐち","NISHI-KAWAGUCHI"],["川口","かわぐち","KAWAGUCHI"],["赤羽","あかばね","AKABANE"],["東十条","ひがしじゅうじょう","HIGASHI-JUJO"],["王子","おうじ","OJI"],["上中里","かみなかざと","KAMI-NAKAZATO"],["田端","たばた","TABATA"],["西日暮里","にしにっぽり","NISHI-NIPPORI"],["日暮里","にっぽり","NIPPORI"],["鶯谷","うぐいすだに","UGUISUDANI"],["上野","うえの","UENO"],["御徒町","おかちまち","OKACHIMACHI"],["秋葉原","あきはばら","AKIHABARA"],["神田","かんだ","KANDA"],["東京","とうきょう","TOKYO"],["有楽町","ゆうらくちょう","YURAKUCHO"],["新橋","しんばし","SHIMBASHI"],["浜松町","はままつちょう","HAMAMATSUCHO"],["田町","たまち","TAMACHI"],["高輪ゲートウェイ","たかなわげーとうぇい","TAKANAWA GATEWAY"],["品川","しながわ","SHINAGAWA"],["大井町","おおいまち","OIMACHI"],["大森","おおもり","OMORI"],["蒲田","かまた","KAMATA"],["川崎","かわさき","KAWASAKI"],["鶴見","つるみ","TSURUMI"],["新子安","しんこやす","SHIN-KOYASU"],["東神奈川","ひがしかながわ","HIGASHI-KANAGAWA"],["横浜","よこはま","YOKOHAMA"],["桜木町","さくらぎちょう","SAKURAGICHO"],["関内","かんない","KANNAI"],["石川町","いしかわちょう","ISHIKAWACHO"],["山手","やまて","YAMATE"],["根岸","ねぎし","NEGISHI"],["磯子","いそご","ISOGO"],["新杉田","しんすぎた","SHIN-SUGITA"],["洋光台","ようこうだい","YOKODAI"],["港南台","こうなんだい","KONANDAI"],["本郷台","ほんごうだい","HONGODAI"],["大船","おおふな","OFUNA"]]}
+];
+
+// ===== 寸法（SVG内の単位。高さ600固定、横は画面の比率に合わせて広がる） =====
+const PITCH = 380;            // ドアの間隔。どの車両でも等間隔
+const CAR = PITCH * 4;        // 1両 = 4ドア
+const CARS = [-1, 0, 1];      // 3両編成。進行方向は左
+const CENTER = PITCH / 2;     // 中央車両の中心。これで x=0 にドアが来る
+const FRONT_END = CENTER - CAR * 1.5, REAR_END = CENTER + CAR * 1.5;
+const TIME = { arriving:5, opening:1.3, melody:2.9, closing:1.5, departing:5, changing:1 };
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), go = $("go"), led = $("led"), lineSel = $("line");
+let W = 400;                  // 画面に見えている横幅
+let line, idx = 0, dir = 1;
+let phase = "ready", t = 0, signSwapped = false;
+
+// ===== 絵 =====
+function person(x, y, color, hair){
+  return `<g transform="translate(${x} ${y})"><path d="M-22 70V30q0-20 22-20t22 20v40z" fill="${color}"/>
+    <circle r="17" cy="-6" fill="#f3c9a5"/><path d="M-18-6a18 18 0 0 1 36 0q-18-12-36 0z" fill="${hair}"/>
+    <circle cx="-6" cy="-3" r="2" fill="#333"/><circle cx="6" cy="-3" r="2" fill="#333"/>
+    <path d="M-5 4q5 4 10 0" stroke="#a5563f" stroke-width="2" fill="none"/></g>`;
+}
+const CLOTHES = ["#e2654f","#3f86c9","#4da673","#e0a52e","#8c6bb8"], HAIR = ["#3a2a20","#1f1f26","#6b4a2c"];
+
+function doorSVG(x, n){
+  const leaf = s => `<g class="${s < 0 ? "tl" : "tr"}">
+      <rect x="${s < 0 ? -59 : 0}" y="270" width="59" height="184" fill="url(#steel)" stroke="#8a949e" stroke-width="1.5"/>
+      <rect x="${s < 0 ? -48 : 11}" y="286" width="37" height="84" rx="7" fill="#38505f"/>
+      <path d="M${s < 0 ? -44 : 15} 350l22-58" stroke="#fff" stroke-opacity=".25" stroke-width="7"/>
+    </g>`;
+  return `<g transform="translate(${x} 0)">
+    <rect x="-65" y="263" width="130" height="192" rx="5" fill="#7d8791"/>
+    <g clip-path="url(#doorClip)">
+      <rect x="-59" y="270" width="118" height="184" fill="#f7efdc"/>
+      <rect x="-40" y="292" width="80" height="66" rx="6" fill="#9cc6dc"/>
+      <path d="M-59 282H59" stroke="#b8bec4" stroke-width="4"/>
+      ${[-36, 36].map(h => `<path d="M${h} 282v14" stroke="#8a949e" stroke-width="3"/><circle cx="${h}" cy="303" r="7" fill="none" stroke="#fff" stroke-width="4"/>`).join("")}
+      <rect x="-59" y="392" width="118" height="34" fill="#3d7f8f"/>
+      <rect x="-59" y="426" width="118" height="28" fill="#a89c88"/>
+      ${person(n % 2 ? -20 : 18, 366, CLOTHES[(n + 5) % 5], HAIR[(n + 6) % 3])}
+      ${leaf(-1)}${leaf(1)}
+    </g>
+    <circle class="lamp" cx="0" cy="256" r="4.5" fill="#59636d"/>
+  </g>`;
+}
+
+function carSVG(c){
+  const cx = CENTER + c * CAR, L = cx - CAR / 2 + 5, R = cx + CAR / 2 - 5;
+  const first = c === CARS[0], last = c === CARS[CARS.length - 1];
+  let s = "";
+  if(!last) s += `<rect x="${R - 2}" y="240" width="14" height="206" fill="#2b3238"/>`;
+  // 先頭と最後尾は斜めの顔にする
+  s += `<path d="${first ? `M${L} 455V330L${L + 46} 226Q${L + 52} 215 ${L + 66} 215` : `M${L} 455V223q0-8 8-8`}
+        ${last ? `H${R - 66}Q${R - 52} 215 ${R - 46} 226L${R} 330V455Z` : `H${R - 8}q8 0 8 8V455Z`}" fill="url(#steel)" stroke="#8a949e" stroke-width="2"/>`;
+  s += `<rect x="${L + (first ? 54 : 0)}" y="232" width="${R - L - (first ? 54 : 0) - (last ? 54 : 0)}" height="14" class="lc"/>`;
+  s += `<rect x="${L}" y="386" width="${R - L}" height="26" class="lc"/>`;
+  for(let i = 0; i < 4; i++){
+    const x = cx + (i - 1.5) * PITCH;
+    if(i < 3){
+      const w = x + PITCH / 2, k = c * 4 + i;
+      s += `<svg x="${w - 88}" y="284" width="176" height="90"><rect width="176" height="90" rx="10" fill="#f7efdc"/>
+        ${person(50, 46, CLOTHES[(k + 7) % 5], HAIR[(k + 6) % 3])}${k % 2 ? person(124, 48, CLOTHES[(k + 9) % 5], HAIR[(k + 7) % 3]) : ""}
+        <path d="M20 90L60 0h26L46 90z" fill="#fff" opacity=".22"/></svg>
+        <rect x="${w - 88}" y="284" width="176" height="90" rx="10" fill="none" stroke="#56616b" stroke-width="5"/>`;
+    }
+    s += doorSVG(x, c * 4 + i + 4);
+  }
+  if(first) s += `<path d="M${L + 14} 330L${L + 52} 244h26v86z" fill="#26343f"/><ellipse cx="${L + 12}" cy="362" rx="9" ry="12" fill="#fff6c8" stroke="#8a949e" stroke-width="2"/>`;
+  if(last)  s += `<path d="M${R - 14} 330L${R - 52} 244h-26v86z" fill="#26343f"/><ellipse cx="${R - 12}" cy="362" rx="8" ry="11" fill="#e2402f" stroke="#8a949e" stroke-width="2"/>`;
+  return s;
+}
+
+function drawScene(){
+  const H = W / 2 + 60, x = -H, w = H * 2;
+  let b;
+  if(line.under){
+    b = `<rect x="${x}" width="${w}" height="470" fill="url(#tile)"/><rect x="${x}" y="300" width="${w}" height="20" class="lc"/>
+         <rect x="${x}" y="410" width="${w}" height="60" fill="#3a4045"/>`;
+  } else {
+    b = `<rect x="${x}" width="${w}" height="470" fill="url(#sky)"/>`;
+    for(let i = Math.floor(x / 150); i * 150 < H; i++){
+      const h = 90 + ((i * 53) % 70 + 70) % 70;
+      b += `<rect x="${i * 150 + 8}" y="${420 - h}" width="104" height="${h}" fill="${i % 2 ? "#a9bccb" : "#bccbd6"}"/>`;
+      for(let r = 0; r < 3; r++) for(let q = 0; q < 4; q++)
+        b += `<rect x="${i * 150 + 20 + q * 22}" y="${432 - h + r * 24}" width="12" height="13" fill="#eef5f9"/>`;
+      b += `<circle cx="${i * 150 + 132}" cy="404" r="26" fill="#5c9c62"/>`;
+    }
+    b += `<rect x="${x}" y="418" width="${w}" height="52" fill="#8b8377"/>`;
+  }
+  // 天井と、看板をつるす梁
+  b += `<rect x="${x}" width="${w}" height="30" fill="#4b5660"/><rect x="${x}" y="30" width="${w}" height="7" fill="#fdf8e4"/>`;
+  $("back").innerHTML = b;
+
+  let f = `<rect x="${x}" y="455" width="${w}" height="145" fill="#8f979d"/><rect x="${x}" y="455" width="${w}" height="12" fill="#e9ecee"/>
+           <rect x="${x}" y="512" width="${w}" height="32" fill="url(#dots)"/>`;
+  const n = Math.ceil(H / PITCH) + 1;
+  let leaves = "", posts = "";
+  for(let k = -n; k <= n; k++){
+    const c = k * PITCH;
+    for(const s of [-1, 1])
+      leaves += `<g transform="translate(${c} 0)"><g class="${s < 0 ? "hl" : "hr"}"><rect x="${s < 0 ? -78 : 0}" y="372" width="78" height="112" fill="#eef2f5" stroke="#8a949e" stroke-width="2"/>
+        <rect x="${s < 0 ? -66 : 12}" y="384" width="54" height="52" rx="5" fill="#a8cddd" opacity=".75"/></g></g>`;
+    posts += `<rect x="${c + 76}" y="362" width="${PITCH - 152}" height="128" rx="8" fill="#f8fafb" stroke="#8a949e" stroke-width="2"/>
+      <rect x="${c + 76}" y="466" width="${PITCH - 152}" height="14" class="lc"/><rect x="${c + 106}" y="378" width="${PITCH - 212}" height="66" rx="8" fill="#cfdde5"/>`;
+    for(const s of [-1, 1]) posts += `<circle class="lamp" cx="${c + s * 88}" cy="374" r="5" fill="#59636d"/>`;
+  }
+  $("front").innerHTML = f + leaves + posts;
+  $("train").innerHTML = CARS.map(carSVG).join("");
+  document.querySelectorAll(".lc").forEach(e => e.setAttribute("fill", line.color));
+  parts = { tl:all("tl"), tr:all("tr"), hl:all("hl"), hr:all("hr"), lamp:all("lamp") };
+}
+let parts;
+const all = c => [...document.getElementsByClassName(c)];
+
+// ===== 看板 =====
+function neighbor(i, d){
+  const n = line.st.length;
+  return line.loop ? line.st[(i + d + n) % n] : line.st[i + d];
+}
+function drawSign(){
+  const [jp, kana, ro] = line.st[idx], nx = neighbor(idx, dir), pv = neighbor(idx, -dir);
+  const fit = (s, max, w) => Math.min(max, w / s.length);
+  $("sign").innerHTML = `
+    <path d="M-110 34V62M110 34V62" stroke="#39434c" stroke-width="7"/>
+    <rect x="-165" y="58" width="330" height="140" rx="8" fill="#fff" stroke="#39434c" stroke-width="4"/>
+    <g text-anchor="middle" fill="#1c242b" font-weight="800">
+      <text y="${86}" font-size="${fit(kana, 17, 290)}">${kana}</text>
+      <text y="129" font-size="${fit(jp, 42, 300)}">${jp}</text>
+      <text y="150" font-size="${fit(ro, 13, 420)}" font-weight="600">${ro}</text>
+    </g>
+    <rect x="-163" y="160" width="326" height="36" fill="${line.color}"/>
+    <g fill="${line.ink}" font-weight="800">
+      <text x="-153" y="184" font-size="${nx ? fit(nx[0], 16, 112) : 16}">${nx ? "◀ " + nx[0] : "しゅうてん"}</text>
+      <text x="153" y="184" text-anchor="end" font-size="${pv ? fit(pv[0], 14, 112) : 14}" opacity=".75">${pv ? pv[0] : ""}</text>
+    </g>`;
+}
+
+// ===== 音（すべてその場で合成） =====
+let ac, master, runGain, runFilter, motor, motorGain, muted = false;
+function initAudio(){
+  if(ac){ ac.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return;
+  ac = new AC(); ac.resume();
+  master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(ac.destination);
+  const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
+  for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  noiseBuf = buf;
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  runFilter = ac.createBiquadFilter(); runFilter.type = "lowpass"; runFilter.frequency.value = 200;
+  runGain = ac.createGain(); runGain.gain.value = 0;
+  src.connect(runFilter).connect(runGain).connect(master); src.start();
+  motor = ac.createOscillator(); motor.type = "triangle"; motor.frequency.value = 60;
+  motorGain = ac.createGain(); motorGain.gain.value = 0;
+  motor.connect(motorGain).connect(master); motor.start();
+}
+let noiseBuf;
+function runSound(v){           // v: 0(停止)〜1(最高速)
+  if(!ac) return;
+  const n = ac.currentTime;
+  runGain.gain.setTargetAtTime(v * .4, n, .06);
+  runFilter.frequency.setTargetAtTime(180 + v * 1100, n, .06);
+  motorGain.gain.setTargetAtTime(v > .01 ? .05 : 0, n, .08);
+  motor.frequency.setTargetAtTime(70 + v * 520, n, .06);
+}
+function note(midi, at, len, vol = .22){
+  if(!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + at;
+  o.type = "triangle"; o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+  g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .012); g.gain.exponentialRampToValueAtTime(.001, s + len);
+  o.connect(g).connect(master); o.start(s); o.stop(s + len + .05);
+}
+function hiss(len){
+  if(!ac) return;
+  const b = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), n = ac.currentTime;
+  b.buffer = noiseBuf; f.type = "bandpass"; f.frequency.value = 2600;
+  g.gain.setValueAtTime(.16, n); g.gain.exponentialRampToValueAtTime(.001, n + len);
+  b.connect(f).connect(g).connect(master); b.start(n); b.stop(n + len);
+}
+// 駅ごとに違うオリジナルの短いメロディ（駅番号から自動で作る）
+function stationMelody(){
+  const scale = [0, 2, 4, 7, 9, 12, 14, 16], root = 67 + (idx * 5) % 7;
+  let seed = idx * 37 + line.name.length * 11 + 5, p = seed % 5;
+  for(let i = 0; i < 9; i++){
+    note(root + scale[p], i * .25, i === 8 ? .9 : .5);
+    if(i % 2 === 0) note(root - 12 + scale[(i / 2) % 3], i * .25, .6, .1);
+    seed = (seed * 73 + 41) % 1009;
+    p = i === 7 ? 5 : Math.max(0, Math.min(7, p + [-2, -1, 1, 2, 3][seed % 5]));
+  }
+}
+
+// ===== 進行 =====
+const ease = u => u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
+const clamp = u => Math.max(0, Math.min(1, u));
+function setButton(text, on){ go.textContent = text; go.disabled = !on; }
+function enter(p){
+  phase = p; t = 0;
+  const name = line.st[idx][0];
+  if(p === "arriving"){ led.textContent = `まもなく ${name}に でんしゃが きます`; setButton("でんしゃが くるよ…", false); }
+  if(p === "stopped"){ led.textContent = `${name}、${name}です`; setButton("ドアを あける", true); hiss(.5); }
+  if(p === "opening"){ led.textContent = "ドアが ひらきます"; setButton("ひらいています…", false); [76, 79, 84].forEach((m, i) => note(m, i * .16, .5)); hiss(.7); }
+  if(p === "open"){ led.textContent = "おのり ください"; setButton("はっしゃ！", true); }
+  if(p === "melody"){ led.textContent = "まもなく はっしゃします"; setButton("♪ ♪ ♪", false); stationMelody(); }
+  if(p === "closing"){ led.textContent = "ドアが しまります ごちゅうい ください"; setButton("しまります…", false); [84, 79, 84, 79].forEach((m, i) => note(m, i * .17, .35)); }
+  if(p === "departing"){ const n = neighbor(idx, dir) || neighbor(idx, -dir); led.textContent = `つぎは ${n[0]}`; setButton("しゅっぱつ しんこう！", false); }
+  if(p === "changing") signSwapped = false;
+}
+function nextStation(){
+  const n = line.st.length;
+  if(line.loop) idx = (idx + dir + n) % n;
+  else { if(!line.st[idx + dir]) dir = -dir; idx += dir; }
+}
+const NEXT = { arriving:"stopped", opening:"open", melody:"closing", closing:"departing", departing:"changing", changing:"arriving" };
+
+function render(){
+  const u = TIME[phase] ? clamp(t / TIME[phase]) : 0;
+  let x = 0, v = 0, home = 0, door = 0, signX = 0;
+  if(phase === "ready" || phase === "changing") x = 99999;
+  if(phase === "arriving"){ x = (W / 2 + 60 - FRONT_END) * (1 - u) ** 2; v = 1 - u; }   // 一定の減速
+  if(phase === "departing"){ x = -(REAR_END + W / 2 + 60) * u ** 2; v = u; }            // 一定の加速
+  if(phase === "opening"){ home = ease(clamp(u * 1.25)); door = ease(clamp(u * 1.25 - .25)); }
+  if(phase === "open" || phase === "melody") home = door = 1;
+  if(phase === "closing"){ door = 1 - ease(clamp(u * 1.35 - .1)); home = 1 - ease(clamp(u * 1.35 - .35)); }
+  if(phase === "changing"){
+    if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); }
+    const far = W / 2 + 200;
+    signX = u < .5 ? -far * (u * 2) ** 2 : far * (1 - (u * 2 - 1)) ** 2;
+  }
+  const bob = v > .05 ? Math.sin(t * 23) * v * 1.1 : 0;
+  $("train").setAttribute("transform", `translate(${x} ${bob})`);
+  $("train").style.display = x > 90000 ? "none" : "";
+  $("sign").setAttribute("transform", `translate(${signX} 0)`);
+  const mv = (list, d) => list.forEach(e => e.setAttribute("transform", `translate(${d} 0)`));
+  mv(parts.tl, -57 * door); mv(parts.tr, 57 * door); mv(parts.hl, -72 * home); mv(parts.hr, 72 * home);
+  const blink = phase === "opening" || phase === "open" || phase === "melody" || (phase === "closing" && Math.floor(t * 6) % 2 === 0);
+  parts.lamp.forEach(e => e.setAttribute("fill", blink ? "#ff5a36" : "#59636d"));
+  runSound(v);
+}
+let prev = 0;
+function frame(now){
+  const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  t += dt;
+  render();
+  if(TIME[phase] && t >= TIME[phase]) enter(NEXT[phase]);
+  requestAnimationFrame(frame);
+}
+
+// ===== 操作 =====
+function resize(){
+  const r = stage.getBoundingClientRect();
+  W = Math.max(360, 600 * r.width / Math.max(1, r.height));
+  // 縦長の画面でも看板(幅330)が収まるよう最低360。余った縦はホームの床側に割り当てる
+  const h = W * r.height / r.width;
+  stage.setAttribute("viewBox", `${-W / 2} 0 ${W} ${h}`);
+  drawScene();
+  if(h > 600) $("front").insertAdjacentHTML("beforeend", `<rect x="${-W}" y="599" width="${W * 2}" height="${h - 598}" fill="#8f979d"/>`);
+  render();
+}
+function loadLine(i){
+  line = LINES[i]; idx = 0; dir = 1;
+  const [r, g, b] = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
+  line.ink = (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
+  document.documentElement.style.setProperty("--line", line.color);
+  document.documentElement.style.setProperty("--on-line", line.ink);
+  drawSign(); resize();
+}
+LINES.forEach((l, i) => lineSel.add(new Option(l.name, i)));
+lineSel.addEventListener("change", () => { loadLine(+lineSel.value); if(phase !== "ready") enter("arriving"); render(); });
+go.addEventListener("click", () => {
+  initAudio();
+  if(phase === "ready") enter("arriving");
+  else if(phase === "stopped") enter("opening");
+  else if(phase === "open") enter("melody");
+});
+$("mute").addEventListener("click", e => {
+  muted = !muted;
+  if(master) master.gain.value = muted ? 0 : .8;
+  e.currentTarget.textContent = muted ? "🔇 おと" : "🔊 おと";
+  e.currentTarget.setAttribute("aria-pressed", muted);
+});
+document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? ac.suspend() : ac.resume(); });
+window.addEventListener("resize", resize);
+loadLine(0);
+requestAnimationFrame(n => { prev = n; frame(n); });
+</script>
+</body>
+</html>

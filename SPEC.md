@@ -42,6 +42,7 @@ trainaplimax/                  (= リポジトリルート)
 ├── trainapli/                 参考: 単路線(山手線)版オリジナル
 ├── trainapli3/                参考: 複数路線プロトタイプ版
 ├── tools/measure_ekimero.py   どこでも駅メロの路線ページ上の駅位置を測るスクリプト
+├── demo/index.html            電車アニメーションのデモ（本体とは独立した1ファイル）
 ├── SPEC.md                    本ファイル
 └── CONVERSATION_LOG.md        開発時のセッションログ
 ```
@@ -198,11 +199,23 @@ masterData = {
 - 以前（ver 3〜5）は YouTube の駅メロ動画の区間を埋め込みプレーヤーで再生していたが、
   ユーザー要望で廃止（git履歴に残っている）。
 
+## デモ: 電車アニメーション（demo/index.html）
+
+公開URL: https://matsuiimlab-afk.github.io/train-app/demo/
+
+- 駅の看板の下に電車が到着 → ボタンでドアとホームドアが開く → 発車 → 次の駅、を繰り返す。
+- 絵はSVG、動きは `requestAnimationFrame`、音（走行音・チャイム・駅ごとのオリジナルメロディ）は
+  Web Audio でその場で合成。外部ファイルは使わない。
+- 状態は `phase`（arriving→stopped→opening→open→melody→closing→departing→changing）で管理し、
+  各段階の秒数は `TIME`。
+- 駅データ `LINES` は本体の `masterData` からコピーした5路線分（本体を変えても自動では反映されない）。
+- `sw.js` はページごとに別のキーで保存し、デモが本体のオフライン用データを上書きしないようにしている。
+
 ## PWA / オフライン対応
 
 - `manifest.webmanifest` — アプリ名「多路線 駅看板」、`display: standalone`、
   背景色/テーマカラー、Base64埋め込みのプレースホルダーアイコン
-- `sw.js` — Cache名 `multiline-sign-v11`。ページ本体（navigate）はネット優先・オフライン時のみキャッシュ、その他はキャッシュ優先。`skipWaiting`/`clients.claim` で新版を即時有効化。画面下のフッターに `ver N` を表示しており、更新時は CACHE と合わせて上げる。キャッシュ対象は実在するファイルのみ
+- `sw.js` — Cache名 `multiline-sign-v12`。ページ本体（navigate）はネット優先・オフライン時のみキャッシュ、その他はキャッシュ優先。`skipWaiting`/`clients.claim` で新版を即時有効化。画面下のフッターに `ver N` を表示しており、更新時は CACHE と合わせて上げる。キャッシュ対象は実在するファイルのみ
   （`index.html`, `manifest.webmanifest`, `sw.js`, `sounds/depart.mp3`）。
   ※元の `trainapli/sw.js` には実在しない駅別音声ファイル（`tokyo.mp3`等）が
   キャッシュリストに含まれており、`cache.addAll()` が失敗しうる潜在バグが

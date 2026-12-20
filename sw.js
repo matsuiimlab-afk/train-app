@@ -1,4 +1,4 @@
-const CACHE = "multiline-sign-v11";
+const CACHE = "multiline-sign-v12";
 const ASSETS = [
   "./",
   "./index.html",
@@ -27,14 +27,20 @@ self.addEventListener("fetch", (e) => {
 
   // ページ本体はネット優先（更新がすぐ届く）、オフライン時だけキャッシュ
   if (req.mode === "navigate") {
+    // 本体と demo/ などの別ページを混ぜないよう、保存先をページごとに分ける
+    const path = new URL(req.url).pathname;
+    const base = new URL("./", self.location).pathname;
+    const key = path === base || path === base + "index.html" ? "./index.html" : path;
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          if (res.ok) {
+            const copy = res.clone();
+            e.waitUntil(caches.open(CACHE).then((c) => c.put(key, copy)));
+          }
           return res;
         })
-        .catch(() => caches.match("./index.html"))
+        .catch(() => caches.match(key).then((hit) => hit || caches.match("./index.html")))
     );
     return;
   }
