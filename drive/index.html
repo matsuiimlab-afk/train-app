@@ -58,7 +58,7 @@
   .box h1{ margin:0 0 4px; font-size:30px; font-weight:900; } .box p{ margin:0 0 14px; color:var(--soft); font-size:15px; line-height:1.6; }
   .box label{ display:block; font-size:13px; font-weight:700; color:var(--soft); margin-bottom:10px; }
   .box select{ display:block; width:100%; margin-top:4px; min-height:48px; padding:0 12px; font-size:17px; font-weight:700; color:var(--text); border-radius:12px; border:1px solid var(--edge); background:var(--panel); }
-  .levels{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 16px; }
+  .levels{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 12px; }
   .levels button{ min-height:66px; border-radius:14px; border:2px solid var(--edge); background:var(--panel); font-weight:800; font-size:17px; }
   .levels small{ display:block; font-size:11px; font-weight:600; color:var(--soft); }
   .levels button[aria-pressed="true"]{ border-color:#fff; background:#34495c; }
@@ -78,6 +78,7 @@
 <body>
   <div class="top">
     <div id="next"></div>
+    <button id="look" type="button" hidden>ながめ</button>
     <button id="mute" type="button" aria-pressed="false">🔊</button>
     <button id="quit" type="button">やめる</button>
   </div>
@@ -103,7 +104,11 @@
       <p>レバーで 電車を うごかして、ホームの みどりの ところに ぴったり とめよう。5つの えきに とまったら ゴール！</p>
       <label>路線<select id="line"></select></label>
       <label>どの駅から<select id="from"></select></label>
-      <div class="levels">
+      <div class="levels" id="views" role="group" aria-label="ながめ" hidden>
+        <button type="button" data-view="side" aria-pressed="true">よこから<small>電車を見ながら</small></button>
+        <button type="button" data-view="cab" aria-pressed="false">うんてんせき<small>運転士の目線で</small></button>
+      </div>
+      <div class="levels" role="group" aria-label="むずかしさ">
         <button type="button" data-level="easy" aria-pressed="true">やさしい<small>ブレーキの合図つき</small></button>
         <button type="button" data-level="hard" aria-pressed="false">むずかしい<small>制限速度と到着時刻あり</small></button>
       </div>
@@ -190,6 +195,7 @@ function setLine(i){
   document.documentElement.style.setProperty("--on-line", line.ink);
   $("from").replaceChildren(...line.st.map((s, k) => new Option(s[0], k)));
   g.idx = 0; g.dir = 1;
+  $("views").hidden = $("look").hidden = !hasCab();
 }
 
 // ===== 1駅ぶんの準備 =====
@@ -433,8 +439,7 @@ function train(open){
   Y = Y0;
 }
 
-function draw(){
-  if(!line || !CW) return;
+function drawSide(){
   z = CH / mix(30, 13.6, cam.near);
   const fx = CW * cam.fx, gy = CH * mix(.72, .76, cam.near);
   X = m => fx + (m - g.x) * z; Y = h => gy - h * z;
@@ -449,6 +454,132 @@ function draw(){
   stationFront(0, false); if(!title && there >= 0) stationFront(g.D, true);
   if(g.phase === "doors") people(0, g.idx, g.x);
   if(title) people(0, g.idx, null); else if(there >= 0) people(g.D, there, null);
+}
+
+// ===== 運転席からの景色（有楽町線のみ） =====
+// 線路に沿った位置 s(m)・左右 x(m, 右が正)・高さ h(m) を、遠近法で画面に写す。遠い区画から順に塗り重ねる
+const CAB_LINE = "有楽町線", SEG = 4, FAR = 200, NEAR = 1.1, EYE = 2.5;
+const PLAT = 75, PLAT_END = 10;                        // ホーム: 停止位置の75m手前から10m先まで
+const WALL_L = -2.6, WALL_R = 6.4, CEIL = 5.2, EDGE = -1.6, BACK = -7, TRACK2 = 4.2;
+let view = "side";
+const hasCab = () => line.name === CAB_LINE;
+function bend(s){                                      // 駅の間だけ、ゆるく曲がる
+  const a = 50, b = g.D - 130, u = (s - a) / (b - a);
+  if(u <= 0 || u >= 1) return 0;
+  const r = rand(g.idx * 3 + g.dir);
+  return Math.sin(Math.PI * u) ** 2 * mix(9, 20, rand(g.idx + 4)) * (r > .5 ? 1 : -1);
+}
+function drawCab(){
+  const shake = Math.abs(g.v) > .5 ? Math.sin((g.past + g.x) * 1.3) * Math.min(1.6, g.v * .1) : 0;
+  const f = Math.max(CW * .72, CH * .85), cx = CW / 2, cy = CH * .4 + shake;
+  const b0 = bend(g.x), slope = (bend(g.x + .5) - bend(g.x - .5));
+  const lat = {}, off = s => lat[s] ?? (lat[s] = bend(s) - b0 - slope * (s - g.x));
+  const P = (x, h, s) => { const d = Math.max(NEAR, s - g.x); return [cx + f * (x + off(s)) / d, cy + f * (EYE - h) / d]; };
+  const quad = (p, col) => { c.fillStyle = col; c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); };
+  const tone = (r, gg, b, k) => `rgb(${r * k | 0},${gg * k | 0},${b * k | 0})`;
+  const face = (x1, x2, h1, h2, s, col, r = 0) => { const [a, t] = P(x1, h2, s), [e, u] = P(x2, h1, s); box(a, t, e - a, u - t, col, r * f / (s - g.x)); };
+  const playing = g.phase !== "title" && g.phase !== "result", there = nextIdx();
+  const stops = [[0, g.idx]]; if(playing && there >= 0) stops.push([g.D, there]);
+  const hex = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
+  // すれちがう電車（区間によって出る）。P0 が先頭で、こちらへ向かってくる
+  const meet = playing && rand(g.idx * 5 + g.dir + 2) > .35, P0 = g.D * .95 - g.legT * 15, P1 = P0 + 60;
+
+  c.fillStyle = "#07090b"; c.fillRect(0, 0, CW, CH);
+  const base = g.past + g.x, first = Math.floor(base / SEG);
+  for(let i = first + FAR / SEG; i >= first; i--){
+    const s0 = i * SEG - g.past, s1 = s0 + SEG, n = Math.max(s0, g.x + NEAR), d = Math.max(1, s0 - g.x);
+    if(s1 <= n) continue;
+    const st = stops.find(([S]) => s0 + SEG / 2 > S - PLAT && s0 + SEG / 2 < S + PLAT_END);
+    const lampOn = i % 3 === 0, k = st ? clamp(1.02 - d / 330) : clamp(.15 + .62 / (1 + d / 16) + (lampOn ? .1 : 0)) * (i % 2 ? 1 : .9);
+    const wall = (x, h1, h2, col) => quad([P(x, h1, n), P(x, h2, n), P(x, h2, s1), P(x, h1, s1)], col);
+    const slab = (x1, x2, h, col, a = n, b = s1) => quad([P(x1, h, a), P(x2, h, a), P(x2, h, b), P(x1, h, b)], col);
+
+    slab(st ? EDGE : WALL_L, WALL_R, 0, tone(98, 92, 84, k * .8));
+    slab(st ? BACK : WALL_L, WALL_R, CEIL, st ? tone(206, 212, 215, k) : tone(112, 118, 122, k * .8));
+    wall(WALL_R, 0, CEIL, st ? tone(196, 203, 206, k) : tone(120, 126, 130, k));
+    if(st) wall(WALL_R, 2.6, 3.1, tone(...hex, k));
+    if(d < 46) for(let q = 3; q >= 0; q--){ const a = s0 + q; if(a > n) for(const t of [0, TRACK2]) slab(t - 1, t + 1, .02, tone(66, 56, 46, k), a, a + .45); }
+    for(const t of [0, TRACK2]) for(const r of [-.55, .55]) slab(t + r - .045, t + r + .045, .08, tone(214, 222, 228, Math.min(1, k + .12)));
+
+    if(st){
+      const [S, idx] = st;
+      if(s0 <= S - PLAT + SEG / 2 || s1 >= S + PLAT_END - SEG / 2) face(BACK, WALL_L, 0, CEIL, Math.max(s1, n), tone(120, 126, 130, k * .6));
+      wall(BACK, 1.1, CEIL, tone(222, 226, 226, k)); wall(BACK, 2.7, 3.3, tone(...hex, k)); if(i % 2) wall(BACK, 1.1, CEIL, "rgba(0,0,0,.05)");
+      slab(BACK, EDGE, 1.1, tone(168, 174, 178, k)); slab(-2.75, -2.35, 1.11, tone(240, 192, 32, k));
+      slab(-4.6, -4.2, CEIL - .04, "#fffbe8"); slab(TRACK2 - .2, TRACK2 + .2, CEIL - .04, "#fffbe8");
+      for(let q = 0; q < 2; q++){                      // 待っている人（その駅を出たあとはいない）
+        const a = s0 + 1 + q * 2, key = i * 5 + q * 3;
+        if(a < n + 1 || rand(key) < .45 || (S === 0 && playing)) continue;
+        const [px, py] = P(-2.9 - rand(key + 1) * 2.2, 1.1, a);
+        person(px, py, [1, .94, .7][Math.floor(rand(key + 2) * 3)] * 1.62 * f / (a - g.x) / 115, CLOTHES[Math.floor(rand(key + 3) * 5)], HAIR[Math.floor(rand(key + 4) * 3)]);
+      }
+      wall(EDGE, 0, 1.1, tone(122, 128, 132, k)); wall(EDGE, .95, 1.1, tone(238, 241, 243, k));
+      wall(EDGE - .12, 1.1, 2.35, i % 2 ? tone(246, 249, 250, k) : tone(206, 218, 225, k)); wall(EDGE - .12, 1.3, 1.5, tone(...hex, k));   // ホームドア
+      for(const at of [S - PLAT + 6, S - 34, S + 6.5]) if(at >= s0 && at < s1 && at > g.x + 2.5){   // 運転席を向いた駅名板
+        const u = f / (at - g.x), [x, y] = P(-2.5, 4.5, at), w = 2.9 * u, h = 1.25 * u;
+        box(x - w / 2, y, w, h, "#39434c", .1 * u); box(x - w / 2 + .05 * u, y + .05 * u, w - .1 * u, h - .1 * u, "#fff", .07 * u); box(x - w / 2 + .05 * u, y + h - .26 * u, w - .1 * u, .21 * u, line.color);
+        if(u > 5){ text(line.st[idx][0], x, y + h * .5, .52 * u, "#1c242b", w * .9, "center", 900); text(line.st[idx][1], x, y + h * .19, .19 * u, "#1c242b", w * .9); }
+      }
+    } else {
+      wall(WALL_L, 0, CEIL, tone(124, 130, 134, k)); wall(WALL_L, 2.5, 2.62, tone(40, 44, 48, k)); wall(WALL_L, 2.9, 3.02, tone(40, 44, 48, k));
+      if(lampOn){ quad([P(WALL_L + .03, 3.9, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, s0 + 2.4), P(WALL_L + .03, 3.9, s0 + 2.4)], "#fff3c4"); }
+    }
+    if(meet && s1 > P0 && s0 < P1){                    // すれちがう電車の横っ腹 → 先頭の顔
+      const a = Math.max(n, P0), b = Math.min(s1, P1), side = (h1, h2, col) => quad([P(TRACK2 - 1.4, h1, a), P(TRACK2 - 1.4, h2, a), P(TRACK2 - 1.4, h2, b), P(TRACK2 - 1.4, h1, b)], col);
+      if(b > a){ const q = Math.max(k, .5); side(.7, 3.8, tone(214, 220, 225, q)); side(1.9, 3, i % 3 ? "#fbefc9" : tone(150, 160, 168, q)); side(1.1, 1.45, tone(...hex, q)); }
+      if(P0 >= s0 && P0 > g.x + 1.5){
+        const a1 = TRACK2 - 1.4, a2 = TRACK2 + 1.4, q = Math.max(k, .55);
+        face(a1, a2, .6, 3.85, P0, tone(226, 231, 235, q), .3); face(a1 + .2, a2 - .2, 2, 3.45, P0, "#1c2830", .2); face(a1, a2, 1.2, 1.5, P0, tone(...hex, q));
+        for(const x of [a1 + .45, a2 - .45]){ const [px, py] = P(x, .95, P0), r = Math.max(1.5, .17 * f / (P0 - g.x)); c.fillStyle = "rgba(255,246,200,.28)"; c.beginPath(); c.arc(px, py, r * 2.6, 0, 7); c.fill(); c.fillStyle = "#fffbe2"; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }
+      }
+    }
+    if(s0 > g.x + NEAR && (st ? i % 2 === 0 : true)) face(1.98, 2.2, 0, CEIL, s0, st ? tone(176, 184, 188, k) : tone(96, 102, 106, k));   // 上下線の間の柱
+    for(const [S] of stops){                           // 信号: 停車中は赤、発車できるようになると青
+      const at = S + 26; if(at < s0 || at >= s1 || at < g.x + 2) continue;
+      const green = S === 0 && g.phase === "run", u = f / (at - g.x), [x, y] = P(WALL_L + .55, 3.7, at);
+      box(x - .22 * u, y, .44 * u, .95 * u, "#111519", .1 * u);
+      [[.26, green, "#36e08a"], [.69, !green, "#ff5540"]].forEach(([dy, on, col]) => { c.fillStyle = on ? col : "#2c3338"; c.beginPath(); c.arc(x, y + dy * u, Math.max(1.6, .16 * u), 0, 7); c.fill(); });
+    }
+    if(playing && g.slow && g.slow.from >= s0 && g.slow.from < s1 && g.slow.from > g.x + 2){
+      const u = f / (g.slow.from - g.x), [x, y] = P(WALL_L + .6, 3.2, g.slow.from); box(x - .45 * u, y, .9 * u, .9 * u, "#ffd23e", .1 * u); text(Math.round(g.slow.v * 3.6), x, y + .47 * u, .6 * u, "#111", .85 * u);
+    }
+    if(playing && g.D - 1.5 < s1 && g.D + 1.5 > s0){   // 停止位置: 線路の上の緑と、頭上の「ここ！」
+      const z1 = Math.max(n, g.D - 1.5, s0), z2 = Math.min(s1, g.D + 1.5);
+      if(z2 > z1) slab(-1.5, 1.5, .1, "rgba(70,210,130,.75)", z1, z2);
+      if(g.D >= s0 && g.D < s1 && g.D > g.x + 2){ const u = f / (g.D - g.x), [x, y] = P(0, 4.9, g.D); box(x - .9 * u, y, 1.8 * u, .72 * u, "#1f8a52", .15 * u); text("ここ！", x, y + .38 * u, .48 * u, "#fff", 1.6 * u); }
+    }
+  }
+  cockpit();
+}
+function cockpit(){                                    // 窓枠と運転台
+  const top = CH * .78, e = Math.max(10, CW * .03);
+  c.fillStyle = "#1b242c"; c.beginPath(); c.rect(0, 0, CW, CH);
+  c.moveTo(e, top + 4); c.lineTo(CW - e, top + 4); c.lineTo(CW - e * 1.5, CH * .05); c.quadraticCurveTo(CW - e * 1.6, CH * .025, CW - e * 2.4, CH * .025); c.lineTo(e * 2.4, CH * .025); c.quadraticCurveTo(e * 1.6, CH * .025, e * 1.5, CH * .05); c.closePath(); c.fill("evenodd");
+  c.fillStyle = "#2a3641"; c.beginPath(); c.moveTo(0, CH); c.lineTo(0, top + CH * .05); c.quadraticCurveTo(CW / 2, top - CH * .045, CW, top + CH * .05); c.lineTo(CW, CH); c.fill();
+  c.strokeStyle = line.color; c.lineWidth = 3; c.beginPath(); c.moveTo(0, top + CH * .05); c.quadraticCurveTo(CW / 2, top - CH * .045, CW, top + CH * .05); c.stroke();
+  // ぴったりメーター: 残り15mから。右へ動く電車を緑に合わせる
+  const left = g.D - g.x;
+  if((g.phase === "run" || g.phase === "judge" || g.phase === "back") && left < 15){
+    const w = Math.min(CW * .74, 420), x = (CW - w) / 2, h = Math.max(14, CH * .05), y = CH * .68, at = m => x + w * clamp((15 - m) / 20);
+    box(x - 6, y - 6, w + 12, h + 12, "rgba(5,10,14,.82)", 10); box(x, y, w, h, "#33424f", 5);
+    box(at(1.5), y, at(-1.5) - at(1.5), h, "#2f9d63"); box(at(.5), y, at(-.5) - at(.5), h, "#86efac");
+    const p = at(left); c.fillStyle = "#fff"; c.strokeStyle = "#05080b"; c.lineWidth = 2; c.beginPath(); c.moveTo(p, y + h * .55); c.lineTo(p - 9, y - 9); c.lineTo(p + 9, y - 9); c.closePath(); c.stroke(); c.fill(); box(p - 1.5, y, 3, h, "#fff");
+  }
+  if(g.phase === "doors"){                             // 停車中は、ドアの様子をモニターで見る
+    const w = Math.min(CW * .46, 300), h = w * .66, x = CW - w - e * 1.9, y = CH * .06, W0 = CW, H0 = CH;
+    box(x - 5, y - 5, w + 10, h + 10, "#0a0e12", 8);
+    c.save(); c.beginPath(); c.roundRect(x, y, w, h, 4); c.clip(); c.translate(x, y); CW = w; CH = h; drawSide(); CW = W0; CH = H0; c.restore();
+    box(x, y, 78, 20, "#0a0e12"); text("ドア モニター", x + 6, y + 10, 11, "#fff", w, "left");
+  }
+}
+function draw(){
+  if(!line || !CW) return;
+  if(view === "cab" && hasCab()) drawCab(); else drawSide();
+}
+function setView(v){
+  view = v;
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === v));
+  draw();
 }
 
 // ===== メーター =====
@@ -542,6 +673,8 @@ for(const op of new Set(LINES.map(l => l.op))){
 $("line").addEventListener("change", e => setLine(+e.target.value));
 $("from").addEventListener("change", e => { g.idx = +e.target.value; g.dir = 1; });
 document.querySelectorAll("[data-level]").forEach(b => b.addEventListener("click", () => { level = b.dataset.level; document.querySelectorAll("[data-level]").forEach(o => o.setAttribute("aria-pressed", o === b)); }));
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+$("look").addEventListener("click", () => setView(view === "cab" ? "side" : "cab"));
 $("start").addEventListener("click", begin);
 $("again").addEventListener("click", begin);
 $("toTitle").addEventListener("click", toTitle);
@@ -552,6 +685,7 @@ document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? a
 new ResizeObserver(() => { fit(); draw(); }).observe(cv);
 $("line").value = Math.max(0, LINES.findIndex(l => l.name === "有楽町線"));
 setLine(+$("line").value); fit(); toTitle();
+if(new URLSearchParams(location.search).get("view") === "cab") setView("cab");
 let prev = performance.now();
 requestAnimationFrame(function frame(now){
   const dt = clamp((now - prev) / 1000, 0, .05); prev = now;
