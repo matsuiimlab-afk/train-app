@@ -176,6 +176,7 @@ let line, idx = 0, dir = 1;
 let phase = "ready", t = 0, signSwapped = false, runDir = 1;
 // 運転ゲームに埋め込まれている時は、停車〜ドアが閉まるまでだけを受け持つ
 const EMBED = new URLSearchParams(location.search).has("embed") && window.parent !== window;
+let last = false;             // 運転ゲームの終点（発車せずに結果へ）
 let flip = 1;                 // 1: 路線の先へ向かう電車は左へ走る / -1: 右へ走る
 const heading = () => dir * flip;
 
@@ -236,10 +237,15 @@ function carSVG(c){
   return s;
 }
 
+// 地下鉄でも地上にある駅は、屋外の背景にする
+const OPEN_AIR = { "有楽町線":["和光市", "新木場"] };
+const underground = () => line.under && !(OPEN_AIR[line.name] || []).includes(line.st[idx][0]);
+let drawnUnder;
 function drawScene(){
+  drawnUnder = underground();
   const H = W / 2 + 60, x = -H, w = H * 2;
   let b;
-  if(line.under){
+  if(drawnUnder){
     b = `<rect x="${x}" width="${w}" height="470" fill="url(#tile)"/><rect x="${x}" y="300" width="${w}" height="20" class="lc"/>
          <rect x="${x}" y="410" width="${w}" height="60" fill="#3a4045"/>`;
   } else {
@@ -469,7 +475,7 @@ function enter(p){
   if(p === "arriving"){ led.textContent = `まもなく ${name}に でんしゃが きます`; setButton("でんしゃが くるよ…", false); }
   if(p === "stopped"){ led.textContent = `${name}、${name}です`; setButton("ドアを あける", true); hiss(.5); }
   if(p === "opening"){ led.textContent = "ドアが ひらきます"; setButton("ひらいています…", false); [76, 79, 84].forEach((m, i) => note(m, i * .16, .5)); hiss(.7); }
-  if(p === "open"){ led.textContent = "はっしゃ できます"; setButton("はっしゃ！", true); }
+  if(p === "open"){ led.textContent = "はっしゃ できます"; setButton("はっしゃ！", true); if(last){ led.textContent = "しゅうてんです。おつかれさまでした"; setButton("けっかを みる", true); } }
   if(p === "boarding"){ led.textContent = "おりる ひとが さきだよ"; setButton("のりおり しています", false); }
   if(p === "closing"){ led.textContent = "ドアが しまります ごちゅうい ください"; setButton("しまります…", false); [84, 79, 84, 79].forEach((m, i) => note(m, i * .17, .35)); }
   if(p === "departing"){ const n = neighbor(idx, dir); led.textContent = `つぎは ${n[0]}`; setButton("しゅっぱつ しんこう！", false); }
@@ -489,10 +495,10 @@ function render(){
   if(phase === "arriving"){ x = (runDir > 0 ? W / 2 + 60 - FRONT_END : -(W / 2 + 60 + REAR_END)) * (1 - u) ** 2; v = 1 - u; }   // 一定の減速
   if(phase === "departing"){ x = (runDir > 0 ? -(REAR_END + W / 2 + 60) : W / 2 + 60 - FRONT_END) * u ** 2; v = u; }            // 一定の加速
   if(phase === "opening"){ home = ease(clamp(u * 1.25)); door = ease(clamp(u * 1.25 - .25)); }
-  if(phase === "open" || phase === "boarding") home = door = 1;
+  if(phase === "open" || phase === "boarding" || (phase === "left" && last)) home = door = 1;
   if(phase === "closing"){ door = 1 - ease(clamp(u * 1.35 - .1)); home = 1 - ease(clamp(u * 1.35 - .35)); }
   if(phase === "changing"){
-    if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); showInfo(true); makeCrowd(); }
+    if(u >= .5 && !signSwapped){ signSwapped = true; nextStation(); drawSign(); showInfo(true); if(underground() !== drawnUnder) drawScene(); makeCrowd(); }
     const far = W / 2 + 200;
     signX = heading() * (u < .5 ? far * (u * 2) ** 2 : -far * (2 - u * 2) ** 2);
   }
@@ -550,6 +556,7 @@ go.addEventListener("click", () => {
   initAudio();
   if(phase === "ready") enter("arriving");
   else if(phase === "stopped") enter("opening");
+  else if(phase === "open" && last){ phase = "left"; parent.postMessage({ type:"depart" }, "*"); }
   else if(phase === "open") enter("closing");
 });
 rev.addEventListener("click", () => {
@@ -580,7 +587,7 @@ if(EMBED){
     if(e.source !== parent || !e.data) return;
     if("muted" in e.data){ muted = e.data.muted; if(master) master.gain.value = muted ? 0 : .8; }
     if(e.data.type !== "station") return;
-    flip = e.data.flip;
+    flip = e.data.flip; last = !!e.data.last;
     loadLine(LINES.findIndex(l => l.name === e.data.line), e.data.idx, e.data.dir);
     scrollTo(0, 0); enter("stopped"); render();
     if(!running){ running = true; run(); }
