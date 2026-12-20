@@ -207,8 +207,12 @@ masterData = {
 - 絵はSVG、動きは `requestAnimationFrame`、音（走行音・ドアチャイム）は Web Audio でその場で合成。
 - 看板の駅に合わせて「のりかえ」（横スクロール）と「♪ 駅メロ」（本体と同じ、どこでも駅メロの
   路線ページの埋め込み＋該当駅の枠＋「もどる」ボタン）を表示する。発車メロディは駅メロの枠の ▶ で鳴らす。
+- 「⇄ むき」ボタンで進行方向（`dir`）を反転。`dir=1` は左へ、`-1` は右へ走る。走行中・ドア閉め中は押せない。
+  終点では自動で折り返す。始める前に終点で押すと、反対側の終点からのスタートになる。
+- 乗り降り（`crowd`）: ドアごとに1〜2人ずつ、降りる人→乗る人の順に動く（`boarding`、約3.7秒）。
+  人の位置は経過秒数だけで決まる。乗り降りが終わると「はっしゃ！」が押せる。
 - 「はっしゃ！」はドアが閉まって出発するだけ。横長の画面では左に電車、右に乗り換え・駅メロを並べる。
-- 状態は `phase`（arriving→stopped→opening→open→closing→departing→changing）で管理し、
+- 状態は `phase`（arriving→stopped→opening→boarding→open→closing→departing→changing）で管理し、
   各段階の秒数は `TIME`。
 - 駅データ `LINES` は本体の `masterData` からコピーした5路線分で、乗り換えと
   駅メロ枠の位置も含む（本体や `tools/measure_ekimero.py` の結果を変えても自動では反映されない）。
