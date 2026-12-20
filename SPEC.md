@@ -42,6 +42,7 @@ trainaplimax/                  (= リポジトリルート)
 ├── trainapli/                 参考: 単路線(山手線)版オリジナル
 ├── trainapli3/                参考: 複数路線プロトタイプ版
 ├── tools/measure_ekimero.py   どこでも駅メロの路線ページ上の駅位置を測るスクリプト
+├── tools/update_demo_data.py  本体の路線データをデモに取り込むスクリプト
 ├── demo/index.html            電車アニメーションのデモ（本体とは独立した1ファイル）
 ├── SPEC.md                    本ファイル
 └── CONVERSATION_LOG.md        開発時のセッションログ
@@ -214,8 +215,9 @@ masterData = {
 - 「はっしゃ！」はドアが閉まって出発するだけ。横長の画面では左に電車、右に乗り換え・駅メロを並べる。
 - 状態は `phase`（arriving→stopped→opening→boarding→open→closing→departing→changing）で管理し、
   各段階の秒数は `TIME`。
-- 駅データ `LINES` は本体の `masterData` からコピーした5路線分で、乗り換えと
-  駅メロ枠の位置も含む（本体や `tools/measure_ekimero.py` の結果を変えても自動では反映されない）。
+- 駅データ `LINES` は本体の `masterData`・`ekimeroData` から取り込んだ全31路線分。
+  **本体に路線を足したり駅メロ枠を測り直したら `python tools/update_demo_data.py` を実行して取り込み直す。**
+- 背景は東京メトロが地下ホーム、それ以外は屋外（地上区間・地下区間の区別はしていない）。
 - `sw.js` はページごとに別のキーで保存し、デモが本体のオフライン用データを上書きしないようにしている。
 
 ## PWA / オフライン対応
