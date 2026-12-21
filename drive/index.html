@@ -178,9 +178,18 @@ const ease = u => u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2;
 const CAR = 12, CARS = 3, TRAIN = CAR * CARS;          // 絵に合わせて短めの車両
 const DOORS = [...Array(CARS * 2)].map((_, i) => -3 - i * 6);   // 先頭から見たドアの位置
 const ACC = { "2":1.7, "1":.85, "0":-.04, "-1":-.7, "-2":-1.4, "-3":-2.3 };
-// 有楽町線: 実際の駅間距離(km)。ゲームでは半分の長さにして走る。地上に出るのは両端の駅のまわりだけ
-const REAL_KM = { "有楽町線":[2.2,1.4,1.8,1.4,1.5,1,1,1.2,.9,1.1,1.3,1.6,1.1,.9,.9,.9,1,.5,.7,1.3,1.4,1.7,1.5] };
-const OPEN_AIR = { "有楽町線":{ "和光市":.65, "新木場":.55 } };   // 値は、隣の駅までのうち地上を走る割合（おおよそ）
+// 実際の駅間距離(km、路線データの駅の順)。ゲームでは 1/3 の長さにして走る
+const REAL_KM = {
+  "有楽町線":[2.2,1.4,1.8,1.4,1.5,1,1,1.2,.9,1.1,1.3,1.6,1.1,.9,.9,.9,1,.5,.7,1.3,1.4,1.7,1.5],
+  "丸ノ内線":[1.5,1.2,.9,1,1.1,1.1,.8,.3,.7,.9,1,1.3,.9,.7,1,1.1,.6,.9,.8,.8,.8,1.8,1.2,1.8],
+};
+const KM_SCALE = 1 / 3, MIN_LEG = 200;
+// 地下鉄の地上区間（おおよそ）。stations: 地上にある駅 / legs: 駅番号の小さい側の駅番号 → その区間で地上を走る割合 [始め, 終わり]
+// （御茶ノ水の神田川の橋は本当は駅のすぐ手前だが、縮めるとホームに重なるので少し手前に置いている）
+const OPEN_AIR = {
+  "有楽町線":{ stations:["和光市", "新木場"], legs:{ 0:[[0, .65]], 22:[[.45, 1]] } },
+  "丸ノ内線":{ stations:["四ツ谷", "後楽園", "茗荷谷"], legs:{ 10:[[.88, 1]], 11:[[0, .12]], 18:[[.42, .6]], 20:[[.75, 1]], 21:[[0, 1]], 22:[[0, .05]] } },
+};
 const T_OPEN = .9, T_BOARD = 3.9, T_CLOSE = 4.9;       // 停車中: 開く→乗り降り→閉まる（経過秒）
 const RULE = {
   easy:{ max:65 / 3.6, short:5, over:5 },
@@ -189,7 +198,7 @@ const RULE = {
 const CLOTHES = ["#e2654f", "#3f86c9", "#4da673", "#e0a52e", "#8c6bb8"], HAIR = ["#3a2a20", "#1f1f26", "#6b4a2c"];
 
 let line, level = "easy";
-const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", bends:[], portal:null, legs:1, last:false };
+const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", bends:[], portals:[], legs:1, last:false };
 const cam = { near:1, fx:.72 };
 
 // 駅や景色ごとに決まった乱数（毎回同じ景色になる）
@@ -210,16 +219,24 @@ function setLine(i){
 }
 
 // ===== 地上と地下 =====
-const airShare = i => i < 0 ? 0 : (OPEN_AIR[line.name] || {})[line.st[i][0]] || 0;
-const stationOpen = i => !line.under || airShare(i) > 0;
-// 今の区間で、地上と地下が入れかわる場所（トンネルの出入口）。なければ null
-function findPortal(){
-  const a = airShare(g.idx), n = nextIdx(), b = airShare(n);
-  if(!line.under || !a === !b) return null;
-  const at = a ? g.D * a : g.D * (1 - b);
-  return Math.round((at + g.past) / SEG) * SEG - g.past;   // 運転席の絵の区画の境目にそろえる
+const stationOpen = i => !line.under || (i >= 0 && ((OPEN_AIR[line.name] || {}).stations || []).includes(line.st[i][0]));
+function openAt(s){                                    // 今の区間の、出発駅から s(m) の場所は地上か
+  const to = nextIdx();
+  if(s < PLAT_END + 2 || to < 0) return stationOpen(g.idx);   // ホームのあたりは駅に合わせる
+  if(s > g.D - PLAT - 2) return stationOpen(to);
+  if(!line.under) return true;
+  const lo = Math.min(g.idx, to), f = (to > g.idx ? s : g.D - s) / g.D;
+  return (((OPEN_AIR[line.name] || {}).legs || {})[lo] || []).some(([a, b]) => f >= a && f <= b);
 }
-const openAt = s => g.portal === null ? stationOpen(g.idx) : (s < g.portal) === stationOpen(g.idx);
+// トンネルの出入口: 地上と地下が入れかわる場所。運転席の絵の区画の境目にそろえる
+function findPortals(){
+  const out = [];
+  if(!line.under) return out;
+  for(let s = -PLAT, was = openAt(s); s <= g.D + PLAT_END + 20; s += 1){
+    const now = openAt(s); if(now !== was){ out.push({ at:Math.round((s + g.past) / SEG) * SEG - g.past, into:!now }); was = now; }
+  }
+  return out;
+}
 
 // ===== 1駅ぶんの準備 =====
 function limitAt(x){ const s = g.slow; return s && x >= s.from && x - TRAIN < s.to ? s.v : RULE[level].max; }
@@ -227,8 +244,8 @@ function prepareLeg(){
   if(nextIdx() < 0) g.dir = -g.dir;                    // 終点で折り返す
   const seed = g.idx * 7 + g.dir + line.name.length * 13;
   const to = nextIdx(), km = REAL_KM[line.name];
-  g.D = km ? Math.round(Math.max(300, km[Math.min(g.idx, to)] * 500) / 10) * 10 : Math.round(mix(300, 900, rand(Math.min(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
-  g.portal = findPortal();
+  g.D = km ? Math.round(Math.max(MIN_LEG, km[Math.min(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(Math.min(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
+  g.portals = findPortals();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
   g.bends = [];
   for(let s = 50 + rand(seed + 1) * 50, i = 0; ; i++){
@@ -285,7 +302,7 @@ function arrive(e, backed){
 function moveOn(){                                     // 着いた駅を、次の区間の出発駅にする
   g.idx = nextIdx(); g.x -= g.D; g.past += g.D;
   g.last = g.scores.length >= g.legs;
-  if(g.last){ g.portal = null; showNext("しゅうてん"); } else { prepareLeg(); }
+  if(g.last){ g.portals = []; showNext("しゅうてん"); } else { prepareLeg(); }
   save();
   if(!openStop()) g.last ? showResult() : enter("doors");
 }
@@ -392,13 +409,15 @@ function person(x, y, s, color, hair, step = 0, alpha = 1){    // 足元が(x,y)
   c.restore();
 }
 
-function scenery(){
-  const at = g.portal === null ? null : X(g.portal);
-  if(at === null || at < 0 || at > CW) return sceneryOf(openAt(g.portal === null || at > CW ? (g.portal ?? 0) - 1 : g.portal + 1));
-  for(const right of [false, true]){                   // 出入口が見えている間は、左右で地上と地下を描き分ける
-    c.save(); c.beginPath(); c.rect(right ? at : 0, 0, right ? CW - at : at, CH); c.clip(); sceneryOf(openAt(g.portal + (right ? 1 : -1))); c.restore();
+function scenery(){                                   // 出入口が画面に入っている間は、その左右で地上と地下を描き分ける
+  const cuts = g.portals.map(p => p.at).filter(p => X(p) > 0 && X(p) < CW);
+  const edges = [-Infinity, ...cuts, Infinity];
+  for(let k = 0; k + 1 < edges.length; k++){
+    const a = edges[k], b = edges[k + 1], mid = a === -Infinity ? (b === Infinity ? g.x : b - 1) : b === Infinity ? a + 1 : (a + b) / 2;
+    const l = a === -Infinity ? 0 : X(a), r = b === Infinity ? CW : X(b);
+    c.save(); c.beginPath(); c.rect(l, 0, r - l, CH); c.clip(); sceneryOf(openAt(mid)); c.restore();
   }
-  rect(g.portal - .9, g.portal + .9, 0, 12, "#8f979b"); rect(g.portal - .9, g.portal + .9, 7.4, 7.9, "#6f777c");
+  for(const p of cuts){ rect(p - .9, p + .9, 0, 12, "#8f979b"); rect(p - .9, p + .9, 7.4, 7.9, "#6f777c"); }
 }
 function sceneryOf(open){
   if(!open){
@@ -526,13 +545,13 @@ function drawSide(){
   if(title) people(0, g.idx, null); else if(there >= 0) people(g.D, there, null);
 }
 
-// ===== 運転席からの景色（有楽町線のみ） =====
+// ===== 運転席からの景色（有楽町線・丸ノ内線） =====
 // 線路に沿った位置 s(m)・左右 x(m, 右が正)・高さ h(m) を、遠近法で画面に写す。遠い区画から順に塗り重ねる
-const CAB_LINE = "有楽町線", SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
+const CAB_LINES = ["有楽町線", "丸ノ内線"], SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
 const PLAT = 75, PLAT_END = 10;                        // ホーム: 停止位置の75m手前から10m先まで
 const WALL_L = -2.6, WALL_R = 6.4, CEIL = 5.2, EDGE = -1.6, BACK = -7, TRACK2 = 4.2;
 let view = "side";
-const hasCab = () => line.name === CAB_LINE;
+const hasCab = () => CAB_LINES.includes(line.name);
 function curveAt(s){                                   // その場所の曲がり具合。入口と出口はなめらかに
   for(const b of g.bends) if(s > b.from && s < b.to) return b.k * Math.min(1, Math.sin(Math.PI * (s - b.from) / (b.to - b.from)) * 1.8);
   return 0;
@@ -555,16 +574,17 @@ function drawCab(){
   // すれちがう電車（区間によって出る）。P0 が先頭で、こちらへ向かってくる
   const meet = playing && rand(g.idx * 5 + g.dir + 2) > .35, P0 = g.D * .95 - g.legT * 15, P1 = P0 + 60;
 
-  const here = openAt(g.x + NEAR), far = openAt(g.x + FAR), gate = g.portal !== null && g.portal > g.x + NEAR && g.portal < g.x + FAR ? g.portal : null;
+  const here = openAt(g.x + NEAR), gates = g.portals.filter(p => p.into && p.at > g.x + NEAR && p.at < g.x + FAR).map(p => p.at);
+  const anyAir = here || g.portals.some(p => p.at > g.x && p.at < g.x + FAR);
   c.save(); c.translate(cx, cy); c.rotate(-lean); c.scale(1.04, 1.04); c.translate(-cx, -cy);
   c.fillStyle = "#07090b"; c.fillRect(-CW, -CH, CW * 3, CH * 3);
-  if(here || gate !== null){                           // 空と遠くの街（地下からは出口の先だけに見える）
+  if(anyAir){                                          // 空と遠くの街（地下からは出口の先だけに見える）
     const sky = c.createLinearGradient(0, 0, 0, cy); sky.addColorStop(0, "#5fb1e4"); sky.addColorStop(1, "#e2f2f9");
     c.fillStyle = sky; c.fillRect(-CW, -CH, CW * 3, cy + CH);
     const turn = (g.past + g.x) * .02 + lat[40] * 1.2;   // カーブに合わせて遠景も横へ動く
     for(let i = -3; i < 34; i++){ const w = CW / 15, x = ((i * w - turn * 3) % (w * 34) + w * 37) % (w * 34) - w * 8, h = CH * (.025 + rand(i + 50) * .07); box(x, cy - h, w * .86, h + 2, ["#a9c0cf", "#b9ccd8", "#9fb7c6"][(i + 3) % 3]); }
     c.fillStyle = "#86a978"; c.fillRect(-CW, cy, CW * 3, CH * 3);
-    if(here && gate !== null){ const [x1, y1] = P(WALL_L, CEIL, gate), [x2, y2] = P(WALL_R, 0, gate); box(x1, y1, x2 - x1, y2 - y1, "#07090b"); }
+    for(const at of gates){ const [x1, y1] = P(WALL_L, CEIL, at), [x2, y2] = P(WALL_R, 0, at); box(x1, y1, x2 - x1, y2 - y1, "#07090b"); }   // トンネルの奥は暗い
   }
   const base = g.past + g.x, first = Math.floor(base / SEG);
   for(let i = first + FAR / SEG; i >= first; i--){
@@ -629,7 +649,7 @@ function drawCab(){
       box(x - .22 * u, y, .44 * u, .95 * u, "#111519", .1 * u);
       [[.26, green, "#36e08a"], [.69, !green, "#ff5540"]].forEach(([dy, on, col]) => { c.fillStyle = on ? col : "#2c3338"; c.beginPath(); c.arc(x, y + dy * u, Math.max(1.6, .16 * u), 0, 7); c.fill(); });
     }
-    if(gate !== null && here && gate >= s0 && gate < s1){   // 外から見たトンネルの入口
+    for(const gate of gates) if(gate >= s0 && gate < s1){   // 外から見たトンネルの入口
       const [x1, y1] = P(WALL_L, CEIL, gate), [x2, y2] = P(WALL_R, 0, gate), [a1, t1] = P(-46, 8.2, gate), [a2, g0] = P(50, -.15, gate);
       const ring = col => { c.fillStyle = col; c.fill("evenodd"); };
       c.beginPath(); c.moveTo(a1, g0); c.quadraticCurveTo(mix(a1, x1, .5), t1 - (g0 - t1) * .5, (x1 + x2) / 2, t1 - (g0 - t1) * .45); c.quadraticCurveTo(mix(a2, x2, .5), t1 - (g0 - t1) * .5, a2, g0); c.closePath(); c.rect(x1, y1, x2 - x1, g0 - y1); ring("#5f8f5c");
@@ -785,7 +805,7 @@ function resume(){
 }
 function setLevel(v){ level = v; document.querySelectorAll("[data-level]").forEach(o => o.setAttribute("aria-pressed", o.dataset.level === v)); }
 function toTitle(){
-  closeStop(); g.last = false; g.portal = null;
+  closeStop(); g.last = false; g.portals = [];
   const s = saved(); $("resume").hidden = !s; if(s) $("resume").textContent = `つづきから（${s.line} ${line && s.line ? LINES.find(l => l.name === s.line).st[s.idx][0] : ""}・${s.scores.length} / ${s.legs}えき）`;
   g.phase = "title"; g.x = g.v = g.a = 0; cam.near = 1; cam.fx = .72; g.slow = null;
   $("from").value = g.idx; $("title").hidden = false; $("result").hidden = true; $("big").classList.remove("on"); say(""); $("next").textContent = "ぴったり ていしゃ！"; setNotch(-3);

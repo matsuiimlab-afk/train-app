@@ -238,7 +238,7 @@ function carSVG(c){
 }
 
 // 地下鉄でも地上にある駅は、屋外の背景にする
-const OPEN_AIR = { "有楽町線":["和光市", "新木場"] };
+const OPEN_AIR = { "有楽町線":["和光市", "新木場"], "丸ノ内線":["四ツ谷", "後楽園", "茗荷谷"] };
 const underground = () => line.under && !(OPEN_AIR[line.name] || []).includes(line.st[idx][0]);
 let drawnUnder;
 function drawScene(){
