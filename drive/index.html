@@ -22,7 +22,9 @@
   }
   button,select{ font:inherit; color:inherit; }
   button:focus-visible,select:focus-visible,#lever:focus-visible{ outline:3px solid #fff; outline-offset:2px; }
-  .top{ display:flex; align-items:center; gap:8px; padding:calc(6px + env(safe-area-inset-top)) 12px 6px; }
+  #times{ flex-basis:100%; display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12px; line-height:18px; min-height:18px; color:var(--soft); white-space:nowrap; }
+  #when{ display:flex; gap:10px; } #when b{ color:var(--text); font-size:15px; font-variant-numeric:tabular-nums; } #due.late{ color:#ff8a70; }
+  .top{ display:flex; flex-wrap:wrap; row-gap:2px; align-items:center; gap:8px; padding:calc(6px + env(safe-area-inset-top)) 12px 6px; }
   #next{ flex:1; min-width:0; font-weight:800; font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #next>small{ display:block; line-height:1.2; } #next>span{ display:block; line-height:1.25; overflow:hidden; text-overflow:ellipsis; }
   #next small{ font-size:12px; font-weight:600; color:var(--soft); margin-right:6px; }
@@ -62,6 +64,7 @@
   .box h1{ margin:0 0 4px; font-size:30px; font-weight:900; } .box p{ margin:0 0 14px; color:var(--soft); font-size:15px; line-height:1.6; }
   .box label{ display:block; font-size:13px; font-weight:700; color:var(--soft); margin-bottom:10px; }
   .box select{ display:block; width:100%; margin-top:4px; min-height:48px; padding:0 12px; font-size:17px; font-weight:700; color:var(--text); border-radius:12px; border:1px solid var(--edge); background:var(--panel); }
+  .pair{ display:grid; grid-template-columns:1.2fr 1fr; gap:10px; }
   .levels{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 12px; }
   .levels button{ min-height:66px; border-radius:14px; border:2px solid var(--edge); background:var(--panel); font-weight:800; font-size:17px; }
   .levels small{ display:block; font-size:11px; font-weight:600; color:var(--soft); }
@@ -86,6 +89,7 @@
     <button id="look" type="button" hidden>ながめ</button>
     <button id="mute" type="button" aria-pressed="false">🔊</button>
     <button id="quit" type="button">やめる</button>
+    <div id="times"><span id="score"></span><span id="when"><span>いま <b id="now"></b></span><span><span id="whenName"></span> <b id="due"></b></span></span></div>
   </div>
   <div class="view">
     <canvas id="c" role="img" aria-label="走っている電車を横から見た景色"></canvas>
@@ -95,7 +99,7 @@
   <div class="desk">
     <div class="gauges">
       <div class="card"><h2><span>はやさ</span><span id="limit"></span></h2><div class="num" id="speed">0<small>km/h</small></div></div>
-      <div class="card"><h2><span>えきまで</span><span id="clock"></span></h2><div class="num" id="dist">0<small>メートル</small></div><div class="track"><i id="prog"></i></div></div>
+      <div class="card"><h2><span>えきまで</span></h2><div class="num" id="dist">0<small>メートル</small></div><div class="track"><i id="prog"></i></div></div>
     </div>
     <div id="lever" class="off" role="slider" tabindex="0" aria-label="レバー" aria-orientation="vertical" aria-valuemin="-3" aria-valuemax="2" aria-valuenow="-3">
       <span class="p">すすむ ▲▲</span><span class="p">すすむ ▲</span><span>そのまま</span><span class="b">ブレーキ ▼</span><span class="b">ブレーキ ▼▼</span><span class="b">ブレーキ ▼▼▼</span>
@@ -110,14 +114,21 @@
       <h1>ぴったり ていしゃ！</h1>
       <p>レバーで 電車を うごかして、ホームの みどりの ところに ぴったり とめよう。しゅうてんまで はしって ごうけいてんを めざそう！</p>
       <label>路線<select id="line"></select></label>
-      <label>どの駅から<select id="from"></select></label>
+      <div class="pair">
+        <label>どの駅から<select id="from"></select></label>
+        <label>てんき<select id="sky">
+          <option value="day">☀️ はれ</option><option value="rain">☔ あめ</option><option value="snow">⛄ ゆき</option>
+          <option value="night">🌙 よる</option><option value="night-rain">🌙☔ よるの あめ</option><option value="night-snow">🌙⛄ よるの ゆき</option>
+          <option value="auto">🎲 おまかせ</option>
+        </select></label>
+      </div>
       <div class="levels" id="views" role="group" aria-label="ながめ" hidden>
         <button type="button" data-view="side" aria-pressed="true">よこから<small>電車を見ながら</small></button>
         <button type="button" data-view="cab" aria-pressed="false">うんてんせき<small>運転士の目線で</small></button>
       </div>
       <div class="levels" role="group" aria-label="むずかしさ">
         <button type="button" data-level="easy" aria-pressed="true">やさしい<small>ブレーキの合図つき</small></button>
-        <button type="button" data-level="hard" aria-pressed="false">むずかしい<small>制限速度と到着時刻あり</small></button>
+        <button type="button" data-level="hard" aria-pressed="false">むずかしい<small>合図なし・制限速度あり</small></button>
       </div>
       <button class="go" id="start" type="button">しゅっぱつ しんこう！</button>
       <button class="sub" id="resume" type="button" hidden></button>
@@ -181,6 +192,7 @@ const ACC = { "2":1.7, "1":.85, "0":-.04, "-1":-.7, "-2":-1.4, "-3":-2.3 };
 // 実際の駅間距離(km、路線データの駅の順)。ゲームでは 1/3 の長さにして走る
 const REAL_KM = {
   "有楽町線":[2.2,1.4,1.8,1.4,1.5,1,1,1.2,.9,1.1,1.3,1.6,1.1,.9,.9,.9,1,.5,.7,1.3,1.4,1.7,1.5],
+  "山手線":[.8,1.1,1.2,1.5,1.3,.9,2,.9,1.2,1.5,1.6,1.2,1.5,.7,1.3,1.4,.9,1.2,1.8,1.1,.7,1.6,.8,.5,1.1,1.1,.6,1,.7,1.3],
   "丸ノ内線":[1.5,1.2,.9,1,1.1,1.1,.8,.3,.7,.9,1,1.3,.9,.7,1,1.1,.6,.9,.8,.8,.8,1.8,1.2,1.8],
 };
 const KM_SCALE = 1 / 3, MIN_LEG = 200;
@@ -207,6 +219,9 @@ function rand(seed){ const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453; retu
 // ===== 路線 =====
 function neighbor(i, d){ const n = line.st.length; return line.loop ? (i + d + n) % n : (line.st[i + d] ? i + d : -1); }
 function nextIdx(){ return neighbor(g.idx, g.dir); }
+// 2駅の間の区間番号（駅番号の小さい側。環状線の最後の駅→最初の駅は、最後の区間）
+const legNo = (a, b) => Math.abs(a - b) === 1 ? Math.min(a, b) : Math.max(a, b);
+const forward = (a, b) => legNo(a, b) === a;          // a→b が駅番号の増える向きか
 function setLine(i){
   line = LINES[i];
   const [r, gg, b] = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
@@ -218,6 +233,71 @@ function setLine(i){
   $("views").hidden = $("look").hidden = !hasCab();
 }
 
+// ===== 時刻表（点数には入れない） =====
+// スタートした時刻を起点に、「走る時間」と「停車時間」を足していって各駅の予定を決める。ミリ秒
+const DWELL = 15000;                                   // 停車時間。ドアの開け閉めと乗り降りだけで約9秒かかる
+const to5 = ms => Math.ceil(ms / 5000) * 5000;         // 5秒きざみにそろえる
+const hms = ms => new Date(ms).toTimeString().slice(0, 8);
+function showTimes(){
+  if(g.phase === "title" || g.phase === "result") return;
+  const now = Date.now(), running = g.phase === "run" || g.phase === "back" || g.phase === "judge", end = g.last && !running;
+  const due = running ? g.arr : g.dep;
+  $("now").textContent = hms(now);
+  $("whenName").textContent = end ? "" : running ? "とうちゃく" : "はっしゃ";
+  $("due").textContent = end ? "しゅうてん" : hms(due);
+  $("due").classList.toggle("late", !end && g.phase !== "judge" && now > due + 1000);
+}
+function onTime(){                                     // 着いた時に、予定とくらべて伝える
+  const d = Math.round((Date.now() - g.arr) / 1000);
+  return Math.abs(d) <= 5 ? "じこくどおり！" : d < 0 ? `${-d}びょう はやく ついた` : `${d}びょう おくれ`;
+}
+
+// ===== 天気と時間（外を走る時だけ効く） =====
+const SKY = { day:["#5fb1e4", "#dff1f9"], rain:["#8b97a2", "#c6cdd3"], snow:["#b3bcc5", "#e8ecef"], night:["#08122b", "#24365c"], nightRain:["#10161e", "#2b323b"] };
+let env = { night:false, rain:false, snow:false }, wxPhase = 0, wipe = 0;
+function chooseEnv(){                                  // 「おまかせ」は区間ごとに変わる
+  const v = $("sky").value, r = rand(g.idx * 13 + g.dir * 5 + g.scores.length);
+  if(v === "auto") env = { night:!!g.autoNight, rain:r > .62 && r < .86, snow:r >= .86 };
+  else env = { night:v.includes("night"), rain:v.includes("rain"), snow:v.includes("snow") };
+}
+const skyOf = () => env.night ? (env.rain || env.snow ? SKY.nightRain : SKY.night) : env.snow ? SKY.snow : env.rain ? SKY.rain : SKY.day;
+// 外の色を、夜・雨・雪に合わせて変える。ground: 地面（雪で白くなる） / lit: 夜に明かりがつく窓
+function wx(hex, kind){
+  let [r, gg, b] = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  if(kind === "lit" && env.night) return "#ffd879";
+  if(env.snow && kind === "ground"){ r = gg = b = 232; }
+  if(env.rain || env.snow){ const m = (r + gg + b) / 3; r = mix(r, m, .35) * .84; gg = mix(gg, m, .35) * .85; b = mix(b, m, .35) * .88; }
+  if(env.night){ r = r * .28 + 6; gg = gg * .32 + 9; b = b * .42 + 20; }
+  return `rgb(${r | 0},${gg | 0},${b | 0})`;
+}
+// 夜にヘッドライトが当たった色。d: 先頭からの距離(m)、power: 当たりやすさ
+function beam(hex, d, power, kind){
+  if(!env.night) return wx(hex, kind);
+  const base = wx(hex, kind).match(/\d+/g).map(Number), k = power * .95 / (1 + (d / 24) ** 2);
+  const full = env.snow && kind === "ground" ? [236, 236, 228] : [1, 3, 5].map((q, i) => parseInt(hex.slice(q, q + 2), 16) * [1.08, 1.02, .88][i]);
+  return `rgb(${base.map((v, i) => Math.min(255, mix(v, full[i], k)) | 0)})`;
+}
+// 降っている雨・雪（画面の中だけの見た目。時間と位置から計算するので覚えておく必要がない）
+function weatherFall(cx, cy, radial){
+  if(!env.rain && !env.snow) return;
+  const n = env.rain ? 110 : 80;
+  c.save(); c.lineCap = "round";
+  for(let i = 0; i < n; i++){
+    const ph = (wxPhase * (env.rain ? 1.6 : .55) + rand(i * 7)) % 1;
+    if(radial){                                        // 運転席: 奥から手前へ広がって流れてくる
+      const a = rand(i * 7 + 1) * 6.283, d = Math.exp(ph * 3.2) * CH * .03, x = cx + Math.cos(a) * d * 1.5, y = cy + Math.sin(a) * d * .9 + ph * CH * .25;
+      if(env.rain){ c.strokeStyle = "rgba(205,220,235,.45)"; c.lineWidth = .6 + ph * 1.6; c.beginPath(); c.moveTo(x, y); c.lineTo(x - Math.cos(a) * ph * 18, y - (8 + ph * 26)); c.stroke(); }
+      else { c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(x + Math.sin(wxPhase * 3 + i) * 4, y, .8 + ph * 3.4, 0, 7); c.fill(); }
+    } else {                                           // 横から: 進む向きと逆へ流れながら落ちる
+      const x = (rand(i * 7 + 2) * 1.2 - g.v * ph * .05 % 1 + 2) % 1 * CW, y = ph * CH;
+      if(env.rain){ c.strokeStyle = "rgba(210,225,240,.5)"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3 - g.v * .5, y - 16); c.stroke(); }
+      else { c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.arc(x + Math.sin(wxPhase * 4 + i) * 6, y, 1.6 + rand(i) * 2, 0, 7); c.fill(); }
+    }
+  }
+  c.restore();
+}
+function stars(w, h){ if(!env.night || env.rain || env.snow) return; c.fillStyle = "#fff"; for(let i = 0; i < 46; i++) c.fillRect(rand(i + 300) * w, rand(i + 400) * h, 1.4, 1.4); c.fillStyle = "#f4eeca"; c.beginPath(); c.arc(w * .8, h * .18, Math.max(6, h * .05), 0, 7); c.fill(); }
+
 // ===== 地上と地下 =====
 const stationOpen = i => !line.under || (i >= 0 && ((OPEN_AIR[line.name] || {}).stations || []).includes(line.st[i][0]));
 function openAt(s){                                    // 今の区間の、出発駅から s(m) の場所は地上か
@@ -225,7 +305,7 @@ function openAt(s){                                    // 今の区間の、出�
   if(s < PLAT_END + 2 || to < 0) return stationOpen(g.idx);   // ホームのあたりは駅に合わせる
   if(s > g.D - PLAT - 2) return stationOpen(to);
   if(!line.under) return true;
-  const lo = Math.min(g.idx, to), f = (to > g.idx ? s : g.D - s) / g.D;
+  const lo = legNo(g.idx, to), f = (forward(g.idx, to) ? s : g.D - s) / g.D;
   return (((OPEN_AIR[line.name] || {}).legs || {})[lo] || []).some(([a, b]) => f >= a && f <= b);
 }
 // トンネルの出入口: 地上と地下が入れかわる場所。運転席の絵の区画の境目にそろえる
@@ -244,8 +324,9 @@ function prepareLeg(){
   if(nextIdx() < 0) g.dir = -g.dir;                    // 終点で折り返す
   const seed = g.idx * 7 + g.dir + line.name.length * 13;
   const to = nextIdx(), km = REAL_KM[line.name];
-  g.D = km ? Math.round(Math.max(MIN_LEG, km[Math.min(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(Math.min(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
+  g.D = km ? Math.round(Math.max(MIN_LEG, km[legNo(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(legNo(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
   g.portals = findPortals();
+  chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
   g.bends = [];
   for(let s = 50 + rand(seed + 1) * 50, i = 0; ; i++){
@@ -259,15 +340,17 @@ function prepareLeg(){
   const tight = [...g.bends].sort((a, b) => Math.abs(b.k) - Math.abs(a.k))[0];
   g.slow = level === "hard" && tight && tight.from > 110 && Math.abs(tight.k) > .006 ? { from:tight.from, to:tight.to, v:45 / 3.6 } : null;
   g.legT = 0; g.over = 0; g.forced = false; g.hinted = "";
-  // 到着予定: 上限の9割で走り、ほどよく加減速した時間＋ゆとり
+  // 走る時間: 上限の9割で走り、ほどよく加減速した時間＋ゆとり
   const v = RULE[level].max * .9;
-  g.plan = Math.round(v / 1.5 / 2 + v / 1.2 / 2 + g.D / v + (g.slow ? 8 + (g.slow.to - g.slow.from) / 25 : 0) + 7);
+  g.plan = Math.round(v / 1.5 / 2 + v / 1.2 / 2 + g.D / v + (g.slow ? 8 + (g.slow.to - g.slow.from) / 25 : 0) + (level === "easy" ? 17 : 7));
+  g.arr = to5(g.dep + g.plan * 1000);
   showNext(line.st[nextIdx()][0]);
 }
 const sum = () => g.scores.reduce((a, s) => a + s.pts, 0);
 function showNext(name){
   const n = g.scores.length;
-  $("next").innerHTML = `<small>${n} / ${g.legs}えき・${sum()}てん</small><span><small>つぎは</small>${name}</span>`;
+  $("next").innerHTML = `<span><small>つぎは</small>${name}</span>`;
+  $("score").textContent = `${n} / ${g.legs}えき・${sum()}てん`;
 }
 function say(s){ if($("msg").textContent !== s) $("msg").textContent = s; }
 let bigTimer;
@@ -287,21 +370,19 @@ function arrive(e, backed){
   let [word, pts] = backed ? ["つぎは ぴったり！", 30] : d <= .5 ? ["ぴったり！！", 100] : d <= 1.5 ? ["すごい！", 85] : d <= 3 ? ["じょうず！", 70] : ["いいね！", 55];
   const notes = [];
   if(level === "hard"){
-    const late = Math.floor(g.legT - g.plan);
-    if(late > 0){ pts -= Math.min(30, late * 2); notes.push(`${late}びょう おくれ`); }
     if(g.over > .5){ pts -= Math.min(30, Math.ceil(g.over) * 5); notes.push("スピード オーバー"); }
   }
   pts = Math.max(10, pts);
   const where = backed ? "いきすぎ" : d < .1 ? "ずれ なし" : `${d.toFixed(1)}メートル ${e < 0 ? "てまえ" : "さき"}`;
   g.scores.push({ name:line.st[nextIdx()][0], pts, hit:!backed && d <= .5, where:[where, ...notes].join("・") });
   shout(word, where, 2);
-  say(notes.length ? notes.join("・") : `${pts}てん！`);
+  say([`${pts}てん！`, ...notes, onTime()].join("　"));
   tones(backed ? [72, 67] : d <= .5 ? [72, 76, 79, 84, 88] : [72, 76, 79], .11, .4);
   enter("judge");
 }
 function moveOn(){                                     // 着いた駅を、次の区間の出発駅にする
   g.idx = nextIdx(); g.x -= g.D; g.past += g.D;
-  g.last = g.scores.length >= g.legs;
+  g.last = g.scores.length >= g.legs; g.dep = g.arr + DWELL;
   if(g.last){ g.portals = []; showNext("しゅうてん"); } else { prepareLeg(); }
   save();
   if(!openStop()) g.last ? showResult() : enter("doors");
@@ -315,7 +396,7 @@ const tell = m => stopFrame.contentWindow.postMessage(m, "*");
 function openStop(){
   if(!stopReady) return false;
   enter("station"); setNotch(-3);
-  tell({ type:"station", line:line.name, idx:g.idx, dir:g.dir, last:g.last, flip:view === "cab" && hasCab() ? 1 : -1, muted });   // 電車の向きを運転画面とそろえる
+  tell({ type:"station", line:line.name, idx:g.idx, dir:g.dir, last:g.last, env, departAt:g.dep, flip:view === "cab" && hasCab() ? 1 : -1, muted });   // 電車の向きを運転画面とそろえる
   stopFrame.classList.add("on"); stopFrame.setAttribute("aria-hidden", "false");
   return true;
 }
@@ -330,6 +411,7 @@ window.addEventListener("message", e => {
 function tick(dt){
   if(g.phase === "title" || g.phase === "result") return;
   g.t += dt;
+  weatherTick(dt, (view === "cab" ? openAt(g.x + NEAR) : false));
   if(g.phase === "run") drive(dt);
   else if(g.phase === "back"){
     if(g.t > .9){ g.v = -Math.min(2.5, .4 + (g.x - g.D) * .8); g.x += g.v * dt; if(g.x <= g.D + .05){ g.x = g.D; g.v = 0; arrive(0, true); } }
@@ -425,20 +507,20 @@ function sceneryOf(open){
     strip(14, 1, (x, i, w) => { box(x, 0, w - 2, Y(0), i % 2 ? "#343d45" : "#30393f"); box(x + w * .3, Y(7.2), w * .22, .35 * z, "#fff1bd", 3); });
     box(0, Y(3.6), CW, .18 * z, "#1f262c"); box(0, Y(2.9), CW, .18 * z, "#1f262c");
   } else {
-    const s = c.createLinearGradient(0, 0, 0, CH); s.addColorStop(0, "#5fb1e4"); s.addColorStop(.8, "#dff1f9");
-    c.fillStyle = s; c.fillRect(0, 0, CW, CH);
-    c.fillStyle = "#fff"; strip(46, .05, (x, i) => { const y = CH * (.12 + rand(i) * .16), r = CH * .035; c.beginPath(); for(const k of [-1.4, 0, 1.4]) c.arc(x + k * r, y, r * (k ? .8 : 1.2), 0, 7); c.fill(); });
-    c.fillStyle = "#9ec3c4"; strip(60, .12, (x, i, w) => { const h = CH * (.2 + rand(i + 9) * .16); c.beginPath(); c.moveTo(x - w * .7, Y(0)); c.quadraticCurveTo(x, Y(0) - h * 2, x + w * .7, Y(0)); c.fill(); });
+    const s = c.createLinearGradient(0, 0, 0, CH), [s0, s1] = skyOf(); s.addColorStop(0, s0); s.addColorStop(.8, s1);
+    c.fillStyle = s; c.fillRect(0, 0, CW, CH); stars(CW, Y(2));
+    c.fillStyle = env.night ? "rgba(0,0,0,0)" : env.rain || env.snow ? "#a7afb6" : "#fff"; strip(46, .05, (x, i) => { const y = CH * (.12 + rand(i) * .16), r = CH * .035; c.beginPath(); for(const k of [-1.4, 0, 1.4]) c.arc(x + k * r, y, r * (k ? .8 : 1.2), 0, 7); c.fill(); });
+    c.fillStyle = wx("#9ec3c4", env.snow ? "ground" : ""); strip(60, .12, (x, i, w) => { const h = CH * (.2 + rand(i + 9) * .16); c.beginPath(); c.moveTo(x - w * .7, Y(0)); c.quadraticCurveTo(x, Y(0) - h * 2, x + w * .7, Y(0)); c.fill(); });
     strip(9, .4, (x, i, w) => {
-      const h = CH * (.16 + rand(i + 3) * .24), bw = w * .82, y = Y(0) - h; box(x, y, bw, h, ["#b9c7d1", "#cdbfae", "#a9bcc9"][i % 3 + (i < 0 ? 2 : 0)] || "#b9c7d1");
-      for(let r = 0; r < Math.floor(h / (w * .26)); r++) for(let q = 0; q < 3; q++) box(x + bw * (.14 + q * .27), y + w * (.1 + r * .26), bw * .17, w * .13, rand(i * 31 + r * 7 + q) > .3 ? "#f4f7f2" : "#8aa0ae");
+      const h = CH * (.16 + rand(i + 3) * .24), bw = w * .82, y = Y(0) - h; box(x, y, bw, h, wx(["#b9c7d1", "#cdbfae", "#a9bcc9"][(i % 3 + 3) % 3])); if(env.snow) box(x, y, bw, .3 * z, "#eef2f4");
+      for(let r = 0; r < Math.floor(h / (w * .26)); r++) for(let q = 0; q < 3; q++) box(x + bw * (.14 + q * .27), y + w * (.1 + r * .26), bw * .17, w * .13, rand(i * 31 + r * 7 + q) > .3 ? wx("#f4f7f2", rand(i * 31 + r * 7 + q) > .45 ? "lit" : "") : wx("#8aa0ae"));
     });
-    strip(7, 1, (x, i) => { if(rand(i + 77) < .55) return; const r = (1 + rand(i) * .5) * z; box(x - .12 * z, Y(1.6), .24 * z, 1.6 * z, "#7a5b43"); c.fillStyle = "#5d9c62"; c.beginPath(); c.arc(x, Y(2.2), r, 0, 7); c.fill(); });
-    strip(24, 1, (x) => { box(x, Y(9), .22 * z, 9 * z, "#77838c"); box(x, Y(8.6), 2.6 * z, .16 * z, "#77838c"); });
-    box(0, Y(7.9), CW, Math.max(1, .06 * z), "#55616a");
+    strip(7, 1, (x, i) => { if(rand(i + 77) < .55) return; const r = (1 + rand(i) * .5) * z; box(x - .12 * z, Y(1.6), .24 * z, 1.6 * z, wx("#7a5b43")); c.fillStyle = wx("#5d9c62", env.snow ? "ground" : ""); c.beginPath(); c.arc(x, Y(2.2), r, 0, 7); c.fill(); });
+    strip(24, 1, (x) => { box(x, Y(9), .22 * z, 9 * z, wx("#77838c")); box(x, Y(8.6), 2.6 * z, .16 * z, wx("#77838c")); });
+    box(0, Y(7.9), CW, Math.max(1, .06 * z), env.night ? "#8793a0" : wx("#55616a"));
   }
-  box(0, Y(.25), CW, CH, open ? "#8d8478" : "#22282d");
-  strip(1.4, 1, (x, i, w) => box(x, Y(.12), w * .5, .22 * z, open ? "#5f5145" : "#3a3129"));
+  box(0, Y(.25), CW, CH, open ? wx("#8d8478", "ground") : "#22282d");
+  strip(1.4, 1, (x, i, w) => box(x, Y(.12), w * .5, .22 * z, open ? wx("#5f5145") : "#3a3129"));
   box(0, Y(.28), CW, .16 * z, "#cfd6da");
 }
 
@@ -543,11 +625,19 @@ function drawSide(){
   stationFront(0, false); if(!title && there >= 0) stationFront(g.D, true);
   if(g.phase === "doors") people(0, g.idx, g.x);
   if(title) people(0, g.idx, null); else if(there >= 0) people(g.D, there, null);
+  if(env.night || !openAt(g.x)){                       // ヘッドライト: 先頭から前へ広がる光
+    const x0 = X(g.x - .1), x1 = X(g.x + 17), gl = c.createLinearGradient(x0, 0, x1, 0);
+    gl.addColorStop(0, "rgba(255,238,185,.62)"); gl.addColorStop(.35, "rgba(255,238,185,.24)"); gl.addColorStop(1, "rgba(255,238,185,0)");
+    c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = gl; c.beginPath(); c.moveTo(x0, Y(2.85)); c.lineTo(x1, Y(5.6)); c.lineTo(x1, Y(-.1)); c.lineTo(X(g.x + 5), Y(-.1)); c.lineTo(x0, Y(2.3)); c.fill(); c.restore();
+  }
+  if(openAt(g.x)){
+    weatherFall(0, 0, false);
+  }
 }
 
-// ===== 運転席からの景色（有楽町線・丸ノ内線） =====
+// ===== 運転席からの景色（有楽町線・丸ノ内線・山手線） =====
 // 線路に沿った位置 s(m)・左右 x(m, 右が正)・高さ h(m) を、遠近法で画面に写す。遠い区画から順に塗り重ねる
-const CAB_LINES = ["有楽町線", "丸ノ内線"], SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
+const CAB_LINES = ["有楽町線", "丸ノ内線", "山手線"], SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
 const PLAT = 75, PLAT_END = 10;                        // ホーム: 停止位置の75m手前から10m先まで
 const WALL_L = -2.6, WALL_R = 6.4, CEIL = 5.2, EDGE = -1.6, BACK = -7, TRACK2 = 4.2;
 let view = "side";
@@ -579,11 +669,11 @@ function drawCab(){
   c.save(); c.translate(cx, cy); c.rotate(-lean); c.scale(1.04, 1.04); c.translate(-cx, -cy);
   c.fillStyle = "#07090b"; c.fillRect(-CW, -CH, CW * 3, CH * 3);
   if(anyAir){                                          // 空と遠くの街（地下からは出口の先だけに見える）
-    const sky = c.createLinearGradient(0, 0, 0, cy); sky.addColorStop(0, "#5fb1e4"); sky.addColorStop(1, "#e2f2f9");
-    c.fillStyle = sky; c.fillRect(-CW, -CH, CW * 3, cy + CH);
+    const sky = c.createLinearGradient(0, 0, 0, cy), [k0, k1] = skyOf(); sky.addColorStop(0, k0); sky.addColorStop(1, k1);
+    c.fillStyle = sky; c.fillRect(-CW, -CH, CW * 3, cy + CH); stars(CW, cy * .8);
     const turn = (g.past + g.x) * .02 + lat[40] * 1.2;   // カーブに合わせて遠景も横へ動く
-    for(let i = -3; i < 34; i++){ const w = CW / 15, x = ((i * w - turn * 3) % (w * 34) + w * 37) % (w * 34) - w * 8, h = CH * (.025 + rand(i + 50) * .07); box(x, cy - h, w * .86, h + 2, ["#a9c0cf", "#b9ccd8", "#9fb7c6"][(i + 3) % 3]); }
-    c.fillStyle = "#86a978"; c.fillRect(-CW, cy, CW * 3, CH * 3);
+    for(let i = -3; i < 34; i++){ const w = CW / 15, x = ((i * w - turn * 3) % (w * 34) + w * 37) % (w * 34) - w * 8, h = CH * (.025 + rand(i + 50) * .07); box(x, cy - h, w * .86, h + 2, wx(["#a9c0cf", "#b9ccd8", "#9fb7c6"][(i + 3) % 3])); if(env.night) for(let q = 0; q < 3; q++) if(rand(i * 5 + q) > .4) box(x + w * (.12 + q * .26), cy - h * (.3 + rand(i + q) * .5), w * .1, 2, "#ffd879"); }
+    c.fillStyle = wx("#86a978", "ground"); c.fillRect(-CW, cy, CW * 3, CH * 3);
     for(const at of gates){ const [x1, y1] = P(WALL_L, CEIL, at), [x2, y2] = P(WALL_R, 0, at); box(x1, y1, x2 - x1, y2 - y1, "#07090b"); }   // トンネルの奥は暗い
   }
   const base = g.past + g.x, first = Math.floor(base / SEG);
@@ -592,12 +682,12 @@ function drawCab(){
     if(s1 <= n) continue;
     const st = stops.find(([S]) => s0 + SEG / 2 > S - PLAT && s0 + SEG / 2 < S + PLAT_END);
     const air = openAt(s0 + SEG / 2);
-    const lampOn = i % 3 === 0, k = air ? 1 : st ? clamp(1.02 - d / 330) : clamp(.15 + .62 / (1 + d / 16) + (lampOn ? .1 : 0)) * (i % 2 ? 1 : .9);
+    const lampOn = i % 3 === 0, k = air ? (env.night ? Math.max(st ? .8 : .3, .3 + .7 / (1 + (d / 30) ** 2)) : env.rain || env.snow ? .82 : 1) : st ? clamp(1.02 - d / 330) : clamp(.15 + .62 / (1 + d / 16) + (lampOn ? .1 : 0)) * (i % 2 ? 1 : .9);
     const wall = (x, h1, h2, col) => quad([P(x, h1, n), P(x, h2, n), P(x, h2, s1), P(x, h1, s1)], col);
     const slab = (x1, x2, h, col, a = n, b = s1) => quad([P(x1, h, a), P(x2, h, a), P(x2, h, b), P(x1, h, b)], col);
 
     if(air){
-      slab(-40, 44, -.15, i % 2 ? "#86a978" : "#7fa271"); slab(-4.2, 8, 0, "#8f867a");
+      slab(-40, 44, -.15, wx(i % 2 ? "#86a978" : "#7fa271", "ground")); slab(-4.2, 8, 0, beam("#8f867a", d, .8, env.snow ? "ground" : ""));
       openAir(i, s0, s1, n, st, { P, quad, face, wall, slab, f });
     } else {
     slab(st ? EDGE : WALL_L, WALL_R, 0, tone(98, 92, 84, k * .8));
@@ -605,7 +695,7 @@ function drawCab(){
     wall(WALL_R, 0, CEIL, st ? tone(196, 203, 206, k) : tone(120, 126, 130, k));
     if(st) wall(WALL_R, 2.6, 3.1, tone(...hex, k));
     }
-    if(d < 46) for(let q = 3; q >= 0; q--){ const a = s0 + q; if(a > n) for(const t of [0, TRACK2]) slab(t - 1, t + 1, .02, air ? "#6b5d4f" : tone(66, 56, 46, k), a, a + .45); }
+    if(d < 46) for(let q = 3; q >= 0; q--){ const a = s0 + q; if(a > n) for(const t of [0, TRACK2]) slab(t - 1, t + 1, .02, air ? beam("#6b5d4f", d, .9) : tone(66, 56, 46, k), a, a + .45); }
     for(const t of [0, TRACK2]) for(const r of [-.55, .55]) slab(t + r - .045, t + r + .045, .08, tone(214, 222, 228, Math.min(1, k + .12)));
 
     if(st){
@@ -652,8 +742,8 @@ function drawCab(){
     for(const gate of gates) if(gate >= s0 && gate < s1){   // 外から見たトンネルの入口
       const [x1, y1] = P(WALL_L, CEIL, gate), [x2, y2] = P(WALL_R, 0, gate), [a1, t1] = P(-46, 8.2, gate), [a2, g0] = P(50, -.15, gate);
       const ring = col => { c.fillStyle = col; c.fill("evenodd"); };
-      c.beginPath(); c.moveTo(a1, g0); c.quadraticCurveTo(mix(a1, x1, .5), t1 - (g0 - t1) * .5, (x1 + x2) / 2, t1 - (g0 - t1) * .45); c.quadraticCurveTo(mix(a2, x2, .5), t1 - (g0 - t1) * .5, a2, g0); c.closePath(); c.rect(x1, y1, x2 - x1, g0 - y1); ring("#5f8f5c");
-      const m = (x2 - x1) * .12; c.beginPath(); c.rect(x1 - m, y1 - m, x2 - x1 + m * 2, g0 - y1 + m); c.rect(x1, y1, x2 - x1, g0 - y1); ring("#b3babd");
+      c.beginPath(); c.moveTo(a1, g0); c.quadraticCurveTo(mix(a1, x1, .5), t1 - (g0 - t1) * .5, (x1 + x2) / 2, t1 - (g0 - t1) * .45); c.quadraticCurveTo(mix(a2, x2, .5), t1 - (g0 - t1) * .5, a2, g0); c.closePath(); c.rect(x1, y1, x2 - x1, g0 - y1); ring(wx("#5f8f5c", env.snow ? "ground" : ""));
+      const m = (x2 - x1) * .12; c.beginPath(); c.rect(x1 - m, y1 - m, x2 - x1 + m * 2, g0 - y1 + m); c.rect(x1, y1, x2 - x1, g0 - y1); ring(wx("#b3babd"));
     }
     if(playing && g.slow && g.slow.from >= s0 && g.slow.from < s1 && g.slow.from > g.x + 2){
       const u = f / (g.slow.from - g.x), [x, y] = P(WALL_L + .6, 3.2, g.slow.from); box(x - .45 * u, y, .9 * u, .9 * u, "#ffd23e", .1 * u); text(Math.round(g.slow.v * 3.6), x, y + .47 * u, .6 * u, "#111", .85 * u);
@@ -664,25 +754,58 @@ function drawCab(){
       if(g.D >= s0 && g.D < s1 && g.D > g.x + 2){ const u = f / (g.D - g.x), [x, y] = P(0, 4.9, g.D); box(x - .9 * u, y, 1.8 * u, .72 * u, "#1f8a52", .15 * u); text("ここ！", x, y + .38 * u, .48 * u, "#fff", 1.6 * u); }
     }
   }
+  if(env.night){ c.globalCompositeOperation = "lighter"; const gl = c.createRadialGradient(cx, CH * .62, 0, cx, CH * .62, CW * .42); gl.addColorStop(0, "rgba(255,236,190,.2)"); gl.addColorStop(1, "rgba(255,236,190,0)"); c.fillStyle = gl; c.fillRect(0, CH * .3, CW, CH); c.globalCompositeOperation = "source-over"; }   // ヘッドライト
+  if(here) weatherFall(cx, cy, true);
   c.restore();
+  glass(here);
   cockpit();
+}
+// ===== フロントガラスの雨つぶ・雪とワイパー =====
+let drops = [];
+function glass(outside){
+  const top = CH * .78, L = (top - CH * .03) * 1.08, px = CW * .42, py = top + 2;
+  if(env.rain || env.snow){
+    drops = drops.filter(d => d.w === CW);
+    c.save(); c.beginPath(); c.rect(0, CH * .02, CW, top - CH * .02); c.clip();
+    for(const d of drops){
+      if(d.snow){ c.fillStyle = "rgba(255,255,255,.85)"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); }
+      else { c.fillStyle = "rgba(190,210,225,.22)"; c.beginPath(); c.arc(d.x, d.y, d.r, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.arc(d.x - d.r * .3, d.y - d.r * .3, d.r * .3, 0, 7); c.fill(); }
+    }
+    const a = wiperAngle(), tx = px + Math.cos(a) * L, ty = py - Math.sin(a) * L;
+    c.strokeStyle = "#11161b"; c.lineCap = "round"; c.lineWidth = Math.max(4, CW * .012); c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * L * .55, py - Math.sin(a) * L * .55); c.stroke();
+    c.lineWidth = Math.max(3, CW * .008); c.beginPath(); c.moveTo(px + Math.cos(a) * L * .3, py - Math.sin(a) * L * .3); c.lineTo(tx, ty); c.stroke();
+    c.restore();
+  }
+}
+const wiperAngle = () => Math.PI - (Math.PI - .2) * (.5 - .5 * Math.cos(wipe * Math.PI * 2));
+function weatherTick(dt, outside){                     // 雨つぶ・雪を増やし、ワイパーが通ったところを消す
+  wxPhase += dt * (.5 + Math.abs(g.v) / 9);
+  if(!(env.rain || env.snow) || view !== "cab" || !hasCab()){ drops = []; return; }
+  const top = CH * .78, L = (top - CH * .03) * 1.08, px = CW * .42, py = top + 2;
+  if(outside) for(let n = (env.rain ? 26 : 12) * dt * (1 + Math.abs(g.v) / 12); n > 0; n--) if(Math.random() < n && drops.length < 170)
+    drops.push({ x:CW * (.04 + Math.random() * .92), y:CH * (.04 + Math.random() * .7), r:env.snow ? 1.5 + Math.random() * 3 : 2 + Math.random() * 3.5, snow:env.snow, w:CW });
+  const a0 = wiperAngle(), before = wipe;
+  wipe = (wipe + dt / 1.5) % 1;
+  if((before < .5) !== (wipe < .5)) burst(260, .06, .18);   // 端で「コトン」
+  const a1 = wiperAngle(), lo = Math.min(a0, a1) - .02, hi = Math.max(a0, a1) + .02;
+  drops = drops.filter(d => { const ang = Math.atan2(py - d.y, d.x - px), r = Math.hypot(d.x - px, py - d.y); return !(r < L && r > L * .25 && ang >= lo && ang <= hi); });
 }
 function openAir(i, s0, s1, n, st, { P, quad, face, wall, slab, f }){   // 地上の区画: 建物・木・柵・架線柱、地上駅の屋根
   const u = f / Math.max(1, s0 - g.x), ahead = s0 > g.x + NEAR + .5;
   for(const side of [-1, 1]){
     const q = i * 2 + (side > 0 ? 1 : 0), r = rand(q + 9), x = side * (13 + rand(q + 3) * 8) + (side > 0 ? 4 : 0), w = 7 + r * 5, h = 5 + rand(q + 5) * 13;
     if(i % 3 === (side > 0 ? 1 : 0) && r > .25){        // 建物: 線路側の壁と、こちらを向いた壁
-      const col = [["#b9aa97", "#d6c9b6"], ["#93a7b6", "#b4c5d1"], ["#a59a94", "#c8beb8"]][Math.floor(r * 2.99)];
+      const col = [[wx("#b9aa97"), wx("#d6c9b6")], [wx("#93a7b6"), wx("#b4c5d1")], [wx("#a59a94"), wx("#c8beb8")]][Math.floor(r * 2.99)];
       quad([P(x, 0, n), P(x, h, n), P(x, h, s1 + 3), P(x, 0, s1 + 3)], col[0]);
-      if(ahead){ face(side < 0 ? x - w : x, side < 0 ? x : x + w, 0, h, s0, col[1]); if(u > 2.5) for(let y = 1.4; y < h - 1; y += 2.6) for(let m = 0; m < 3; m++) face((side < 0 ? x - w : x) + w * (.12 + m * .29), (side < 0 ? x - w : x) + w * (.3 + m * .29), y, y + 1.3, s0, "#eef4f6"); }
+      if(ahead){ face(side < 0 ? x - w : x, side < 0 ? x : x + w, 0, h, s0, col[1]); if(u > 2.5) for(let y = 1.4; y < h - 1; y += 2.6) for(let m = 0; m < 3; m++) face((side < 0 ? x - w : x) + w * (.12 + m * .29), (side < 0 ? x - w : x) + w * (.3 + m * .29), y, y + 1.3, s0, wx("#eef4f6", rand(q * 9 + y * 3 + m) > .4 ? "lit" : "")); }
     } else if(ahead && r < .5 && !(st && side < 0)){
-      const tx = side * 10 + (side > 0 ? 3 : 0), [px, py] = P(tx, 3.1, s0); face(tx - .18, tx + .18, 0, 2.4, s0, "#7a5b43"); c.fillStyle = "#5d9c62"; c.beginPath(); c.arc(px, py, 1.7 * u, 0, 7); c.fill();
+      const tx = side * 10 + (side > 0 ? 3 : 0), [px, py] = P(tx, 3.1, s0); face(tx - .18, tx + .18, 0, 2.4, s0, wx("#7a5b43")); c.fillStyle = wx("#5d9c62", env.snow ? "ground" : ""); c.beginPath(); c.arc(px, py, 1.7 * u, 0, 7); c.fill();
     }
   }
-  wall(8, 0, 1.2, i % 2 ? "#c3cacd" : "#b7bfc3"); if(!st) wall(-4.2, 0, 1.2, i % 2 ? "#c3cacd" : "#b7bfc3");
-  for(const t of [0, TRACK2]) slab(t - .025, t + .025, 5.3, "#3b444b");
-  if(i % 10 === 0 && ahead){ face(8.1, 8.4, 0, 6.8, s0, "#7c878e"); face(-4.6, -4.3, 0, 6.8, s0, "#7c878e"); face(-4.6, 8.4, 6.3, 6.6, s0, "#7c878e"); }
-  if(st){ wall(BACK, 1.1, 2.3, "#dfe5e8"); slab(BACK - .5, EDGE - .3, 5, i % 2 ? "#8d989f" : "#849097"); if(i % 2 === 0 && ahead) face(-5, -4.75, 1.1, 5, s0, "#77838b"); }
+  const near = Math.max(0, s0 - g.x), fence = i % 2 ? "#c3cacd" : "#b7bfc3"; wall(8, 0, 1.2, beam(fence, near, .55)); if(!st) wall(-4.2, 0, 1.2, beam(fence, near, .75));
+  for(const t of [0, TRACK2]) slab(t - .025, t + .025, 5.3, env.night ? "#56616b" : wx("#3b444b"));
+  if(i % 10 === 0 && ahead){ face(8.1, 8.4, 0, 6.8, s0, wx("#7c878e")); face(-4.6, -4.3, 0, 6.8, s0, wx("#7c878e")); face(-4.6, 8.4, 6.3, 6.6, s0, wx("#7c878e")); }
+  if(st){ wall(BACK, 1.1, 2.3, env.night ? "#b9c3c8" : wx("#dfe5e8")); slab(BACK - .5, EDGE - .3, 5, i % 2 ? wx("#8d989f") : wx("#849097")); if(i % 2 === 0 && ahead) face(-5, -4.75, 1.1, 5, s0, wx("#77838b")); }
 }
 function cockpit(){                                    // 窓枠と運転台
   const top = CH * .78, e = Math.max(10, CW * .03);
@@ -723,7 +846,7 @@ function hud(){
   $("limit").textContent = level === "hard" ? `せいげん ${Math.round(lim * 3.6)}` : "";
   $("dist").firstChild.data = g.phase === "doors" || g.phase === "station" ? Math.round(g.D) : Math.abs(left) < 20 ? left.toFixed(1) : Math.round(left);
   $("prog").style.transform = `scaleX(${clamp(g.x / g.D)})`;
-  if(level === "hard"){ const r = Math.ceil(g.plan - g.legT); $("clock").textContent = r >= 0 ? `あと ${r}びょう` : `${-r}びょう おくれ`; } else $("clock").textContent = "";
+  showTimes();
   runSound(Math.abs(g.v) / 22, g.a);
 }
 
@@ -752,7 +875,7 @@ window.addEventListener("keydown", e => {
 });
 
 // ===== 音（すべてその場で合成） =====
-let ac, master, noise, runG, runF, motor, motorG, squealG, muted = false, railAt = 0;
+let ac, master, noise, runG, runF, motor, motorG, squealG, rainG, muted = false, railAt = 0;
 function initAudio(){
   if(ac){ if(ac.state !== "running") ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return;
@@ -760,7 +883,7 @@ function initAudio(){
   master = ac.createGain(); master.gain.value = muted ? 0 : .8; master.connect(ac.destination);
   noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type, freq, q) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = noise; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; v.gain.value = 0; s.connect(f).connect(v).connect(master); s.start(); return [f, v]; };
-  [runF, runG] = loop("lowpass", 200, 1); [, squealG] = loop("bandpass", 3100, 14);
+  [runF, runG] = loop("lowpass", 200, 1); [, squealG] = loop("bandpass", 3100, 14); [, rainG] = loop("highpass", 3500, .5);
   motor = ac.createOscillator(); motor.type = "triangle"; motorG = ac.createGain(); motorG.gain.value = 0; motor.connect(motorG).connect(master); motor.start();
 }
 function runSound(v, a){
@@ -768,6 +891,7 @@ function runSound(v, a){
   const n = ac.currentTime, on = g.phase === "run" || g.phase === "back", s = on ? v : 0;
   runG.gain.setTargetAtTime(s * .32, n, .07); runF.frequency.setTargetAtTime(180 + s * 1000, n, .07);
   motorG.gain.setTargetAtTime(s > .01 ? (Math.abs(a) > .3 ? .06 : .02) : 0, n, .1); motor.frequency.setTargetAtTime(70 + s * 560, n, .06);
+  rainG.gain.setTargetAtTime(env.rain && g.phase !== "title" && g.phase !== "result" && openAt(g.x) ? .07 : 0, n, .3);
   squealG.gain.setTargetAtTime(a < -1 && s > .02 && s < .35 ? .16 : 0, n, .08);
 }
 function tones(list, gap, len, vol = .2){
@@ -782,13 +906,14 @@ function rails(m){ railAt += m; if(railAt > 25){ railAt %= 25; const gap = Math.
 function begin(){
   initAudio(); closeStop();
   if(!stopFrame.src) stopFrame.src = "../demo/index.html?embed=1";
-  g.scores = []; g.last = false;
+  g.scores = []; g.last = false; g.autoNight = Math.random() < .4;   // おまかせ: 昼か夜かは1回のゲームで同じ
   if(nextIdx() < 0) g.dir = -g.dir;
   g.legs = line.loop ? line.st.length : g.dir > 0 ? line.st.length - 1 - g.idx : g.idx;   // 終点まで（環状線は1周）
   launch();
 }
 function launch(){
-  initAudio();
+  initAudio(); drops = [];
+  g.dep = to5(Date.now() + (T_CLOSE + 1) * 1000);      // 最初の駅の発車時刻
   g.x = 0; g.v = g.a = 0; g.past = 0; cam.near = 1; cam.fx = .72;
   $("title").hidden = $("result").hidden = true;
   prepareLeg(); enter("doors");
@@ -800,7 +925,7 @@ function resume(){
   const s = saved(); if(!s) return toTitle();
   setLine(LINES.findIndex(l => l.name === s.line)); $("line").value = LINES.indexOf(line); setLevel(s.level);
   closeStop(); if(!stopFrame.src) stopFrame.src = "../demo/index.html?embed=1";
-  Object.assign(g, { idx:s.idx, dir:s.dir, legs:s.legs, scores:s.scores, last:false });
+  Object.assign(g, { idx:s.idx, dir:s.dir, legs:s.legs, scores:s.scores, last:false, autoNight:Math.random() < .4 });
   launch();
 }
 function setLevel(v){ level = v; document.querySelectorAll("[data-level]").forEach(o => o.setAttribute("aria-pressed", o.dataset.level === v)); }
@@ -808,7 +933,7 @@ function toTitle(){
   closeStop(); g.last = false; g.portals = [];
   const s = saved(); $("resume").hidden = !s; if(s) $("resume").textContent = `つづきから（${s.line} ${line && s.line ? LINES.find(l => l.name === s.line).st[s.idx][0] : ""}・${s.scores.length} / ${s.legs}えき）`;
   g.phase = "title"; g.x = g.v = g.a = 0; cam.near = 1; cam.fx = .72; g.slow = null;
-  $("from").value = g.idx; $("title").hidden = false; $("result").hidden = true; $("big").classList.remove("on"); say(""); $("next").textContent = "ぴったり ていしゃ！"; setNotch(-3);
+  $("from").value = g.idx; $("title").hidden = false; $("result").hidden = true; $("big").classList.remove("on"); say(""); $("next").textContent = "ぴったり ていしゃ！"; for(const k of ["score", "now", "whenName", "due"]) $(k).textContent = ""; setNotch(-3);
   $("lever").classList.add("off"); hud();
 }
 function showResult(){
@@ -828,6 +953,8 @@ for(const op of new Set(LINES.map(l => l.op))){
 }
 $("line").addEventListener("change", e => setLine(+e.target.value));
 $("from").addEventListener("change", e => { g.idx = +e.target.value; g.dir = 1; });
+$("sky").addEventListener("change", () => { try{ localStorage.setItem("drive-sky", $("sky").value); }catch(_){} chooseEnv(); draw(); });
+try{ const v = localStorage.getItem("drive-sky"); if(v && $("sky").querySelector(`option[value="${v}"]`)) $("sky").value = v; }catch(_){}
 document.querySelectorAll("[data-level]").forEach(b => b.addEventListener("click", () => setLevel(b.dataset.level)));
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 $("look").addEventListener("click", () => setView(view === "cab" ? "side" : "cab"));
@@ -837,11 +964,15 @@ $("resume").addEventListener("click", resume);
 $("toTitle").addEventListener("click", toTitle);
 $("quit").addEventListener("click", () => { if(g.scores.length && g.phase !== "title"){ closeStop(); $("big").classList.remove("on"); say(""); showResult(); } else toTitle(); });
 $("mute").addEventListener("click", e => { muted = !muted; if(stopReady) tell({ muted }); if(master) master.gain.value = muted ? 0 : .8; e.currentTarget.textContent = muted ? "🔇" : "🔊"; e.currentTarget.setAttribute("aria-pressed", muted); e.currentTarget.setAttribute("aria-label", muted ? "音を出す" : "音を消す"); });
-document.addEventListener("visibilitychange", () => { if(ac) document.hidden ? ac.suspend() : ac.resume(); });
+let hiddenAt = 0;                                      // アプリを離れていた間は、予定も同じだけ遅らせる
+document.addEventListener("visibilitychange", () => {
+  if(document.hidden) hiddenAt = Date.now();
+  else if(hiddenAt){ const away = to5(Date.now() - hiddenAt); hiddenAt = 0; if(away > 5000){ g.dep += away; g.arr += away; if(g.phase === "station") tell({ departAt:g.dep }); } }
+  if(ac) document.hidden ? ac.suspend() : ac.resume(); });
 
 new ResizeObserver(() => { fit(); draw(); }).observe(cv);
 $("line").value = Math.max(0, LINES.findIndex(l => l.name === "有楽町線"));
-setLine(+$("line").value); fit(); toTitle();
+setLine(+$("line").value); chooseEnv(); fit(); toTitle();
 if(new URLSearchParams(location.search).get("view") === "cab") setView("cab");
 let prev = performance.now();
 requestAnimationFrame(function frame(now){
