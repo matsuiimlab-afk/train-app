@@ -246,8 +246,17 @@ const PARALLEL = {
   "京浜東北線":[{ name:"山手線", color:"#1a8f4b", legs:span(13, 26) }],                    // 田端〜品川
   "山手線":[{ name:"京浜東北線", color:"#00b2e5", legs:[...span(0, 5), ...span(22, 29)] },
     { name:"埼京線", color:"#00ac9a", legs:span(7, 17), pass:true }],                       // 大崎〜池袋
-  "中央線":[{ name:"総武線", color:"#ffd400", legs:[2, ...span(4, 10)] }],                  // 御茶ノ水〜三鷹（トンネルのある四ツ谷〜新宿は除く）
+  "中央線":[{ name:"総武線", color:"#ffd400", legs:span(2, 10) }],                          // 御茶ノ水〜三鷹
 };
+// 通過する駅: 区間番号 → [駅名, ふりがな, 駅番号の小さい側からの距離(km)]。となりの各駅停車だけが止まる
+const PASSED = {
+  "中央線":{
+    2:[["水道橋", "すいどうばし", .8], ["飯田橋", "いいだばし", 1.7], ["市ケ谷", "いちがや", 3.2]],
+    3:[["信濃町", "しなのまち", 1.3], ["千駄ケ谷", "せんだがや", 2], ["代々木", "よよぎ", 3]],
+    4:[["大久保", "おおくぼ", 1.4], ["東中野", "ひがしなかの", 2.5]],
+  },
+};
+const PASS_LEN = 62;                                   // 通過駅のホームの長さ(m)
 const T_OPEN = .9, T_BOARD = 3.9, T_CLOSE = 4.9;       // 停車中: 開く→乗り降り→閉まる（経過秒）
 const RULE = {
   easy:{ max:65 / 3.6, short:5, over:5 },
@@ -256,7 +265,7 @@ const RULE = {
 const CLOTHES = ["#e2654f", "#3f86c9", "#4da673", "#e0a52e", "#8c6bb8"], HAIR = ["#3a2a20", "#1f1f26", "#6b4a2c"];
 
 let line, level = "easy";
-const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", bends:[], portals:[], legs:1, last:false };
+const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", passed:[], bends:[], portals:[], legs:1, last:false };
 const cam = { near:1, fx:.72 };
 
 // 駅や景色ごとに決まった乱数（毎回同じ景色になる）
@@ -299,14 +308,27 @@ function onTime(){                                     // 着いた時に、予�
 }
 
 // ===== となりを走る電車 =====
-const MATE_LEN = 60;
+const MATE_LEN = 60, MATE_STOP = 12;                   // 長さ(m)、通過駅での停車時間(秒)
+function meetAtPassed(seed){                           // 通過駅のどれか1つで、止まっている所に追いつくように、となりを先に出発させる
+  const ps = g.passed[Math.floor(rand(seed + 43) * g.passed.length)], top = RULE[level].max;
+  const mine = (ps.at - 40) / top + top / 1.7 / 2 + 2;  // 自分がそのホームに着くころ
+  g.mate.delay = 0; let t = 0; for(g.legT = 0; mateFront() < ps.at - .01 && t < 300; t += .25) g.legT = t;
+  g.legT = 0; g.mate.delay = mine - (t + MATE_STOP / 2);
+}
 function mateFront(){                                  // となりの電車の先頭の位置(m)。同じ駅を出て、次の駅に止まる
   const m = g.mate, t = Math.max(0, g.legT - m.delay);
   if(m.pass) return -150 + 23 * t;                     // 通過する電車は、後ろから一定の速さで来る
-  const up = 1.4, dn = 1.2, v = Math.min(m.v, Math.sqrt(2 * g.D / (1 / up + 1 / dn))), t1 = v / up, d1 = v * t1 / 2, d3 = v * v / 2 / dn, t2 = (g.D - d1 - d3) / v;
-  if(t < t1) return up * t * t / 2;
-  if(t < t1 + t2) return d1 + v * (t - t1);
-  const r = Math.min(t - t1 - t2, v / dn); return g.D - d3 + v * r - dn * r * r / 2;
+  let from = 0, rest = t;                              // 通過駅にも1つずつ止まりながら進む
+  for(const at of [...g.passed.map(p => p.at), g.D]){
+    const L = at - from, up = 1.4, dn = 1.2, v = Math.min(m.v, Math.sqrt(2 * L / (1 / up + 1 / dn))), t1 = v / up, d1 = v * t1 / 2, d3 = v * v / 2 / dn, t2 = (L - d1 - d3) / v, t3 = v / dn;
+    if(rest < t1) return from + up * rest * rest / 2;
+    if(rest < t1 + t2) return from + d1 + v * (rest - t1);
+    if(rest < t1 + t2 + t3){ const r = rest - t1 - t2; return at - d3 + v * r - dn * r * r / 2; }
+    rest -= t1 + t2 + t3; from = at;
+    if(rest < MATE_STOP) return at;
+    rest -= MATE_STOP;
+  }
+  return g.D;
 }
 
 // ===== 天気と時間（外を走る時だけ効く） =====
@@ -395,7 +417,10 @@ function prepareLeg(){
   g.D = km ? Math.round(Math.max(MIN_LEG, km[legNo(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(legNo(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
   g.portals = findPortals();
   const side = (PARALLEL[line.name] || []).find(p => p.legs.includes(legNo(g.idx, to)));
-  g.mate = side ? { ...side, delay:side.pass ? 3 + rand(seed + 40) * 12 : rand(seed + 40) * 7, v:mix(52, 66, rand(seed + 41)) / 3.6 } : null;
+  // 通過駅。at: となりの電車の先頭が止まる位置
+  g.passed = ((PASSED[line.name] || {})[legNo(g.idx, to)] || []).map(([name, kana, d]) => { const f = d / km[legNo(g.idx, to)]; return { name, kana, at:g.D * (forward(g.idx, to) ? f : 1 - f) + PASS_LEN / 2 }; }).sort((a, b) => a.at - b.at);
+  g.mate = side ? { ...side, delay:side.pass ? 3 + rand(seed + 40) * 12 : -mix(1.5, 6, rand(seed + 40)), v:RULE[level].max * mix(.7, 1, rand(seed + 41)) } : null;   // 少し先に出て、同じくらいの速さで走る（後ろだと見えない）
+  if(g.mate && g.passed.length) meetAtPassed(seed);
   chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
   g.bends = [];
@@ -526,6 +551,7 @@ function drive(dt){
     else if(level === "hard" && g.slow && g.x < g.slow.from && g.slow.from - g.x < 130) say(`このさき カーブ せいげん ${Math.round(g.slow.v * 3.6)}`);
     else if(level === "easy" && need > 1 && g.notch > -2) say("ブレーキ！ レバーを したに！");
     else if(level === "easy" && need > .75 && g.notch > -1) say("そろそろ ブレーキ");
+    else if(g.passed.some(p => g.x > p.at - PASS_LEN - 25 && g.x < p.at + 8)) say(`${g.passed.find(p => g.x < p.at + 8).name}を つうか！`);
     else if(left < 60 && left > 0) say("みどりの ところに とめよう");
     else if(left > 60) say(g.mate && Math.abs(mateFront() - MATE_LEN / 2 - g.x) < 60 ? `となりを ${g.mate.name}が はしっているよ` : g.notch > 0 ? "はやく なってきた" : "ちょうしよく はしっています");
   }
@@ -694,7 +720,11 @@ function drawSide(){
   const open = g.phase === "doors" ? (g.t < T_BOARD ? ease(clamp(g.t / T_OPEN)) : 1 - ease(clamp((g.t - T_BOARD) / (T_CLOSE - T_BOARD - .1)))) : 0;
   if(g.mate && !title){                                // となりの電車は、1本奥の線路に
     const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, color:g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
-    box(0, Y(.25), CW, 1.2 * z, wx("#7f776c", "ground")); box(0, Y(.28), CW, .16 * z, "#cfd6da"); train(0); [g.x, line, Y, g.v] = keep; X = X0;
+    box(0, Y(.25), CW, 1.2 * z, wx("#7f776c", "ground")); for(const ps of g.passed) if(X(ps.at + 2) > 0 && X(ps.at - PASS_LEN) < CW){
+      const a = ps.at - PASS_LEN, b = ps.at + 2; rect(a, b, .2, 1.2, wx("#aeb6bb")); for(let q = a + 4; q < b; q += 9) rect(q, q + .35, 1.2, 8.6, wx("#77838b")); rect(a - .5, b + .5, 8.6, 9, wx("#56616a"));
+      for(const q of [a + 12, ps.at - 5]){ rect(q - 3.1, q + 3.1, 6.3, 8.3, "#39434c", .15); rect(q - 3, q + 3, 6.4, 8.2, "#fff", .1); rect(q - 3, q + 3, 6.4, 6.75, g.mate.color); text(ps.name, X(q), Y(7.35), .85 * z, "#1c242b", 5.6 * z, "center", 900); }
+    }
+    box(0, Y(.28), CW, .16 * z, "#cfd6da"); train(0); [g.x, line, Y, g.v] = keep; X = X0;
   }
   train(open);
   stationFront(0, false); if(!title && there >= 0) stationFront(g.D, true);
@@ -738,11 +768,12 @@ function drawCab(){
   const stops = [[0, g.idx]]; if(playing && there >= 0) stops.push([g.D, there]);
   const hex = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
   // 線路の並び: 並走区間は 自分 / となりの路線(同じ向き) / となりの路線(反対向き) / 自分の路線(反対向き)
-  const mate = playing ? g.mate : null, rails4 = mate ? [0, 4.2, 8.4, 12.6] : [0, TRACK2], EXT = mate ? 8.4 : 0, trains = [];
+  const mate = playing ? g.mate : null, rails4 = !mate ? [0, TRACK2] : g.passed.length ? [0, 4.2, 11.8, 16] : [0, 4.2, 8.4, 12.6], EXT = !mate ? 0 : g.passed.length ? 11.8 : 8.4, trains = [];
+  g.rails = rails4;
   // P0: 手前の端 / P1: 奥の端 / toward: こちらへ向かってくる
   const oncoming = (x, color, from) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, P0, P1:P0 + 60, toward:true }); };
-  if(playing && rand(g.idx * 5 + g.dir + 2) > .35) oncoming(TRACK2 + EXT, line.color, .95);
-  if(mate){ if(rand(g.idx * 5 + g.dir + 9) > .4) oncoming(8.4, mate.color, .6); const f1 = mateFront(); trains.push({ x:4.2, color:mate.color, P0:f1 - MATE_LEN, P1:f1, toward:false }); }
+  if(playing && rand(g.idx * 5 + g.dir + 2) > .35) oncoming(rails4[rails4.length - 1], line.color, .95);
+  if(mate){ if(rand(g.idx * 5 + g.dir + 9) > .4) oncoming(rails4[2], mate.color, .6); const f1 = mateFront(); trains.push({ x:4.2, color:mate.color, P0:f1 - MATE_LEN, P1:f1, toward:false }); }
 
   const here = openAt(g.x + NEAR), gates = g.portals.filter(p => p.into && p.at > g.x + NEAR && p.at < g.x + FAR).map(p => p.at);
   const anyAir = here || g.portals.some(p => p.at > g.x && p.at < g.x + FAR);
@@ -778,8 +809,8 @@ function drawCab(){
     wall(WALL_R, 0, CEIL, st ? tone(196, 203, 206, k) : tone(120, 126, 130, k));
     if(st) wall(WALL_R, 2.6, 3.1, tone(...hex, k));
     }
-    if(d < 46) for(let q = 3; q >= 0; q--){ const a = s0 + q; if(a > n) for(const t of rails4) slab(t - 1, t + 1, .02, air ? beam("#6b5d4f", d, .9) : tone(66, 56, 46, k), a, a + .45); }
-    for(const t of rails4) for(const r of [-.55, .55]) slab(t + r - .045, t + r + .045, .08, tone(214, 222, 228, Math.min(1, k + .12)));
+    if(d < 46) for(let q = 3; q >= 0; q--){ const a = s0 + q; if(a > n) for(const t of rails4) if(air || t < WALL_R) slab(t - 1, t + 1, .02, air ? beam("#6b5d4f", d, .9) : tone(66, 56, 46, k), a, a + .45); }
+    for(const t of rails4) if(air || t < WALL_R) for(const r of [-.55, .55]) slab(t + r - .045, t + r + .045, .08, tone(214, 222, 228, Math.min(1, k + .12)));
 
     if(st){
       const [S, idx] = st;
@@ -806,7 +837,7 @@ function drawCab(){
       wall(WALL_L, 0, CEIL, tone(124, 130, 134, k)); wall(WALL_L, 2.5, 2.62, tone(40, 44, 48, k)); wall(WALL_L, 2.9, 3.02, tone(40, 44, 48, k));
       if(lampOn){ quad([P(WALL_L + .03, 3.9, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, s0 + 2.4), P(WALL_L + .03, 3.9, s0 + 2.4)], "#fff3c4"); }
     }
-    for(const tr of trains) if(s1 > tr.P0 && s0 < tr.P1){   // 電車の横っ腹 → 手前を向いた顔
+    const drawTrains = list => { for(const tr of list) if(s1 > tr.P0 && s0 < tr.P1 && (air || tr.x < WALL_R)){   // 電車の横っ腹 → 手前を向いた顔
       const a = Math.max(n, tr.P0), b = Math.min(s1, tr.P1), x = tr.x - 1.4, rgb = [1, 3, 5].map(q => parseInt(tr.color.slice(q, q + 2), 16)), q = Math.max(k, .5);
       if(b > a){
         const side = (h1, h2, col, e1 = a, e2 = b) => quad([P(x, h1, e1), P(x, h2, e1), P(x, h2, e2), P(x, h1, e2)], col);
@@ -823,7 +854,25 @@ function drawCab(){
         face(a1, a2, .6, 3.85, z0, tone(226, 231, 235, w), .3); face(a1 + .2, a2 - .2, 2, 3.45, z0, "#1c2830", .2); face(a1, a2, 1.2, 1.5, z0, tone(...rgb, w));
         for(const lx of [a1 + .45, a2 - .45]){ const [px, py] = P(lx, .95, z0), r = Math.max(1.5, (tr.toward ? .17 : .12) * f / (z0 - g.x)); if(tr.toward){ c.fillStyle = "rgba(255,246,200,.28)"; c.beginPath(); c.arc(px, py, r * 2.6, 0, 7); c.fill(); } c.fillStyle = tr.toward ? "#fffbe2" : "#ff4a36"; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }   // ヘッドライト / 赤い尾灯
       }
+    } };
+    drawTrains(trains.filter(t => t.x > 10).sort((a, b) => b.x - a.x));
+    if(EXT > 10 && air){                               // となりの線路のホーム（通過駅と、区間の両はしの駅）
+      const ps = g.passed.find(p => s0 + SEG / 2 > p.at - PASS_LEN && s0 + SEG / 2 < p.at + 2) || (st ? { name:line.st[st[1]][0], kana:line.st[st[1]][1], at:st[0] + 1 } : null);
+      if(ps){
+        const a = 5.95, b = 10.05, kk = env.night ? .85 : k;
+        slab(a, b, 1.1, tone(168, 174, 178, kk)); slab(a + .3, a + .65, 1.11, tone(240, 192, 32, kk)); slab(b - .65, b - .3, 1.11, tone(240, 192, 32, kk));
+        for(let q = 0; q < 2; q++){ const at = s0 + 1 + q * 2, key = i * 7 + q * 3; if(at < n + 1 || rand(key) < .5) continue; const [px, py] = P(7 + rand(key + 1) * 2, 1.1, at); person(px, py, [1, .94, .7][Math.floor(rand(key + 2) * 3)] * 1.62 * f / (at - g.x) / 115, CLOTHES[Math.floor(rand(key + 3) * 5)], HAIR[Math.floor(rand(key + 4) * 3)]); }
+        wall(a, 0, 1.1, tone(126, 132, 136, kk)); wall(a, .95, 1.1, tone(238, 241, 243, kk));
+        if(s0 > g.x + NEAR){ if(!(s0 - SEG / 2 > ps.at - PASS_LEN)) face(a, b, 0, 1.1, s0, tone(138, 144, 148, kk)); if(i % 2 === 0) face(7.9, 8.15, 1.1, 4.8, s0, tone(120, 130, 136, kk)); }
+        slab(a - .3, b + .3, 4.8, i % 2 ? wx("#8d989f") : wx("#849097")); wall(a - .3, 4.8, 5.1, tone(...hex.map((_, q) => parseInt(mate.color.slice(1 + q * 2, 3 + q * 2), 16)), kk)); slab(7.2, 7.5, 4.77, "#fffbe8");
+        for(const at of [ps.at - PASS_LEN + 6, ps.at - 26]) if(at >= s0 && at < s1 && at > g.x + 3){
+          const u = f / (at - g.x), [x, y] = P(7.6, 4.6, at), w = 3.1 * u, h = 1.2 * u;
+          box(x - w / 2, y, w, h, "#39434c", .1 * u); box(x - w / 2 + .05 * u, y + .05 * u, w - .1 * u, h - .1 * u, "#fff", .07 * u); box(x - w / 2 + .05 * u, y + h - .25 * u, w - .1 * u, .2 * u, mate.color);
+          if(u > 5){ text(ps.name, x, y + h * .5, .5 * u, "#1c242b", w * .9, "center", 900); text(ps.kana, x, y + h * .19, .18 * u, "#1c242b", w * .9); }
+        }
+      }
     }
+    drawTrains(trains.filter(t => t.x <= 10).sort((a, b) => b.x - a.x));
     if(!air && s0 > g.x + NEAR && (st ? i % 2 === 0 : true)) face(1.98, 2.2, 0, CEIL, s0, st ? tone(176, 184, 188, k) : tone(96, 102, 106, k));   // 上下線の間の柱
     for(const [S] of stops){                           // 信号: 停車中は赤、発車できるようになると青
       const at = S + 26; if(at < s0 || at >= s1 || at < g.x + 2) continue;
@@ -836,6 +885,7 @@ function drawCab(){
       const ring = col => { c.fillStyle = col; c.fill("evenodd"); };
       c.beginPath(); c.moveTo(a1, g0); c.quadraticCurveTo(mix(a1, x1, .5), t1 - (g0 - t1) * .5, (x1 + x2) / 2, t1 - (g0 - t1) * .45); c.quadraticCurveTo(mix(a2, x2, .5), t1 - (g0 - t1) * .5, a2, g0); c.closePath(); c.rect(x1, y1, x2 - x1, g0 - y1); ring(wx("#5f8f5c", env.snow ? "ground" : ""));
       const m = (x2 - x1) * .12; c.beginPath(); c.rect(x1 - m, y1 - m, x2 - x1 + m * 2, g0 - y1 + m); c.rect(x1, y1, x2 - x1, g0 - y1); ring(wx("#b3babd"));
+      if(EXT > 10){ const [q1, r1] = P(9.4, CEIL, gate), [q2] = P(18.4, 0, gate); box(q1 - m * .6, r1 - m * .6, q2 - q1 + m * 1.2, g0 - r1 + m * .6, wx("#b3babd")); box(q1, r1, q2 - q1, g0 - r1, "#07090b"); }
     }
     if(playing && g.slow && g.slow.from >= s0 && g.slow.from < s1 && g.slow.from > g.x + 2){
       const u = f / (g.slow.from - g.x), [x, y] = P(WALL_L + .6, 3.2, g.slow.from); box(x - .45 * u, y, .9 * u, .9 * u, "#ffd23e", .1 * u); text(Math.round(g.slow.v * 3.6), x, y + .47 * u, .6 * u, "#111", .85 * u);
@@ -903,7 +953,7 @@ function openAir(i, s0, s1, n, st, land, EXT, { P, quad, face, wall, slab, f }){
   const near = Math.max(0, s0 - g.x), fence = i % 2 ? "#c3cacd" : "#b7bfc3", fh = land === "river" ? .35 : 1.2;
   wall(8 + EXT, 0, fh, beam(fence, near, .55)); if(!st) wall(-4.2, 0, fh, beam(fence, near, .75));
   if(land === "river" && ahead) for(const x of [-4.2, 8 + EXT]){ face(x - .06, x + .06, .35, 1.3, s0, beam("#8fa0aa", near, .6)); wall(x, 1.2, 1.3, beam("#8fa0aa", near, .6)); }   // 鉄橋の手すり
-  for(const t of EXT ? [0, 4.2, 8.4, 12.6] : [0, TRACK2]) slab(t - .025, t + .025, 5.3, env.night ? "#56616b" : wx("#3b444b"));
+  for(const t of g.rails) slab(t - .025, t + .025, 5.3, env.night ? "#56616b" : wx("#3b444b"));
   if(i % 10 === 0 && ahead){ face(8.1 + EXT, 8.4 + EXT, 0, 6.8, s0, wx("#7c878e")); face(-4.6, -4.3, 0, 6.8, s0, wx("#7c878e")); face(-4.6, 8.4 + EXT, 6.3, 6.6, s0, wx("#7c878e")); }
   if(st){ wall(BACK, 1.1, 2.3, env.night ? "#b9c3c8" : wx("#dfe5e8")); slab(BACK - .5, EDGE - .3, 5, i % 2 ? wx("#8d989f") : wx("#849097")); if(i % 2 === 0 && ahead) face(-5, -4.75, 1.1, 5, s0, wx("#77838b")); }
 }
