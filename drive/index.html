@@ -240,12 +240,17 @@ const LAND = {
     high:[0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], straight:[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
   },
 };
-// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく
+// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色]
 const span = (a, b) => [...Array(b - a + 1)].map((_, i) => a + i);
 const PARALLEL = {
-  "京浜東北線":[{ name:"山手線", color:"#1a8f4b", legs:span(13, 26) }],                    // 田端〜品川
+  "京浜東北線":[{ name:"山手線", color:"#1a8f4b", legs:span(13, 26) },                    // 田端〜品川
+    { pass:[["宇都宮線", "#f68b1e"], ["高崎線", "#f68b1e"], ["湘南新宿ライン", "#e21f26"]], legs:span(0, 8) },   // 大宮〜赤羽
+    { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(9, 12) },                              // 赤羽〜田端
+    { pass:[["東海道線", "#f68b1e"], ["横須賀線", "#1069b4"]], legs:span(27, 34) }],         // 品川〜横浜
   "山手線":[{ name:"京浜東北線", color:"#00b2e5", legs:[...span(0, 5), ...span(22, 29)] },
-    { name:"埼京線", color:"#00ac9a", legs:span(7, 17), pass:true }],                       // 大崎〜池袋
+    { pass:[["成田エクスプレス", "#c8102e"], ["横須賀線", "#1069b4"]], legs:[6] },            // 品川〜大崎
+    { pass:[["埼京線", "#00ac9a"], ["湘南新宿ライン", "#e21f26"], ["成田エクスプレス", "#c8102e"]], legs:span(7, 17) },   // 大崎〜池袋
+    { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(18, 21) }],                            // 池袋〜田端
   "中央線":[{ name:"総武線", color:"#ffd400", legs:span(2, 10) }],                          // 御茶ノ水〜三鷹
 };
 // 通過する駅: 区間番号 → [駅名, ふりがな, 駅番号の小さい側からの距離(km)]。となりの各駅停車だけが止まる
@@ -316,21 +321,35 @@ function meetAtPassed(seed){                           // 通過駅のどれか1
   g.legT = 0; g.mate.delay = mine - (t + MATE_STOP / 2);
 }
 const MATE_AHEAD = 20;                                 // 駅では、自分より少し前に止まる（真横だと運転席から見えない）
-function stepMate(dt){                                 // 自分の速さに合わせて、少し前に出たり並びかけたりしながら走る
-  const m = g.mate; if(!m || m.pass || g.passed.length) return;
-  if(!m.go){ if(g.notch <= 0 && g.v < .1 && g.legT < 4) return; m.go = true; }   // 自分がレバーを入れるか、4秒たったら発車
-  m.t += dt;
-  const end = g.D + MATE_AHEAD, left = end - m.x, want = 42 + 26 * Math.sin(m.t * .3 + m.wave);   // 自分より何m前にいたいか
-  let v = clamp(g.v + (want - (m.x - g.x)) * .6, m.x > MATE_AHEAD + 20 ? 6 : 1, RULE[level].max * 1.5);
-  v = Math.min(v, Math.sqrt(2 * 1.9 * Math.max(0, left)) + .05);
-  m.v = Math.max(0, m.v + clamp(v - m.v, -2.6 * dt, 2.3 * dt));
-  m.x = Math.min(end, m.x + m.v * dt); if(m.x >= end) m.v = 0;
+function trapezoid(L, up, dn, v, t){                    // 距離 L を、加速→一定→減速で走る電車の、t 秒後の位置
+  v = Math.min(v, Math.sqrt(2 * L / (1 / up + 1 / dn)));
+  const t1 = v / up, d1 = v * t1 / 2, d3 = v * v / 2 / dn, t2 = (L - d1 - d3) / v, t3 = v / dn;
+  if(t <= 0) return [0, t1 + t2 + t3];
+  if(t < t1) return [up * t * t / 2, t1 + t2 + t3];
+  if(t < t1 + t2) return [d1 + v * (t - t1), t1 + t2 + t3];
+  const r = Math.min(t - t1 - t2, t3); return [L - d3 + v * r - dn * r * r / 2, t1 + t2 + t3];
 }
-function mateInView(){ const f = mateFront(); return f > g.x + 11 && f - MATE_LEN < g.x + 110; }   // 運転席の窓から見えるか
+// となりの電車は、自分の運転とは関係なく走る。ふつうに運転した時の動きを基準に、
+// 時間を早めたり遅らせたりして、先に出たり後から出たり、途中で抜きつ抜かれつになるようにしている
+function rivalFront(m, t){
+  const early = m.swing * Math.sin(6.283 * t / m.period + m.wave) + m.start * Math.exp(-t / 9), mt = t + early - 2;
+  const top = RULE[level].max * .93, [x, total] = trapezoid(g.D, 1.5, 1.25, top, mt), gone = mt - total - m.dwell;
+  return MATE_AHEAD + x + (gone > 0 ? Math.min(.7 * gone * gone, top * gone) : 0);   // 停車時間がすぎたら、先に発車していく
+}
+function mateName(){ const m = g.mate; if(!m.pass) return m.name; const f = mateFront(); return m.pass[passFronts().indexOf(f)][0]; }
+function mateNote(dt){                                 // 抜いた・抜かれたを知らせる
+  const m = g.mate; if(!m || g.passed.length) return;
+  m.noteT -= dt;
+  const rel = mateFront() - g.x, s = Math.abs(rel) < 2 ? m.side : Math.sign(rel);
+  if(m.side && s !== m.side && g.v > 4 && Math.abs(rel) < 15){ m.note = s > 0 ? `${mateName()}に ぬかれた！` : `${mateName()}を ぬいたよ！`; m.noteT = 2.5; }
+  m.side = s;
+}
+function mateInView(){ const f = mateFront(); return f > g.x + 11 && f - (g.mate.pass ? 100 : MATE_LEN) < g.x + 110; }   // 運転席の窓から見えるか
+const passFronts = () => g.mate.pass.map((_, k) => -150 + 26 * (g.legT - g.mate.delay - k * 24));   // 通過する電車は、後ろから次々に来る
 function mateFront(){                                  // となりの電車の先頭の位置(m)。同じ駅を出て、次の駅に止まる
   const m = g.mate, t = Math.max(0, g.legT - m.delay);
-  if(!m.pass && !g.passed.length) return m.x;
-  if(m.pass) return -150 + 23 * t;                     // 通過する電車は、後ろから一定の速さで来る
+  if(m.pass){ const fs = passFronts(); return fs.find(f => f - 100 < g.x + 60) ?? fs[fs.length - 1]; }   // いちばん近くの1本
+  if(!g.passed.length) return rivalFront(m, g.legT);
   let from = 0, rest = t;                              // 通過駅にも1つずつ止まりながら進む
   for(const at of [...g.passed.map(p => p.at), g.D]){
     const L = at - from, up = 1.4, dn = 1.2, v = Math.min(m.v, Math.sqrt(2 * L / (1 / up + 1 / dn))), t1 = v / up, d1 = v * t1 / 2, d3 = v * v / 2 / dn, t2 = (L - d1 - d3) / v, t3 = v / dn;
@@ -432,7 +451,9 @@ function prepareLeg(){
   const side = (PARALLEL[line.name] || []).find(p => p.legs.includes(legNo(g.idx, to)));
   // 通過駅。at: となりの電車の先頭が止まる位置
   g.passed = ((PASSED[line.name] || {})[legNo(g.idx, to)] || []).map(([name, kana, d]) => { const f = d / km[legNo(g.idx, to)]; return { name, kana, at:g.D * (forward(g.idx, to) ? f : 1 - f) + PASS_LEN / 2 }; }).sort((a, b) => a.at - b.at);
-  g.mate = side ? { ...side, delay:side.pass ? 3 + rand(seed + 40) * 12 : 0, x:MATE_AHEAD, t:0, go:false, wave:rand(seed + 42) * 6.28, v:g.passed.length ? RULE[level].max * mix(.7, 1, rand(seed + 41)) : 0 } : null;
+  const R4 = k => rand(seed + 40 + k), period = mix(32, 48, R4(0));
+  g.mate = side ? { ...side, delay:1 + R4(1) * 9, v:RULE[level].max * mix(.7, 1, rand(seed + 41)), period, swing:period * mix(.05, .068, R4(2)), wave:R4(3) * 6.283, start:mix(-5, 4.5, R4(4)), dwell:mix(9, 18, R4(5)), side:0, note:"", noteT:0 } : null;
+  if(g.mate && side.pass){ const turn = Math.floor(R4(6) * side.pass.length); g.mate.pass = [...side.pass.slice(turn), ...side.pass.slice(0, turn), side.pass[turn]]; }   // 来る順番を区間ごとに変える
   if(g.mate && g.passed.length) meetAtPassed(seed);
   chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
@@ -521,7 +542,8 @@ function tick(dt){
   if(g.phase === "title" || g.phase === "result") return;
   g.t += dt;
   weatherTick(dt, (view === "cab" ? openAt(g.x + NEAR) : false));
-  if(g.phase === "run" || g.phase === "judge" || g.phase === "back") stepMate(dt);
+  if(g.phase === "judge" || g.phase === "back") g.legT += dt;   // となりの電車は、自分が止まっても動き続ける
+  if(g.phase === "run") mateNote(dt);
   if(g.phase === "run") drive(dt);
   else if(g.phase === "back"){
     if(g.t > .9){ g.v = -Math.min(2.5, .4 + (g.x - g.D) * .8); g.x += g.v * dt; if(g.x <= g.D + .05){ g.x = g.D; g.v = 0; arrive(0, true); } }
@@ -567,7 +589,7 @@ function drive(dt){
     else if(level === "easy" && need > .75 && g.notch > -1) say("そろそろ ブレーキ");
     else if(g.passed.some(p => g.x > p.at - PASS_LEN - 25 && g.x < p.at + 8)) say(`${g.passed.find(p => g.x < p.at + 8).name}を つうか！`);
     else if(left < 60 && left > 0) say("みどりの ところに とめよう");
-    else if(left > 60) say(g.mate && mateInView() ? `となりを ${g.mate.name}が はしっているよ` : g.notch > 0 ? "はやく なってきた" : "ちょうしよく はしっています");
+    else if(left > 60) say(g.mate && g.mate.noteT > 0 ? g.mate.note : g.mate && mateInView() ? `となりを ${mateName()}が はしっているよ` : g.notch > 0 ? "はやく なってきた" : "ちょうしよく はしっています");
   }
 }
 
@@ -733,7 +755,7 @@ function drawSide(){
   if(g.slow && !title){ const p = g.slow.from; rect(p - .08, p + .08, 0, 4, "#5a656e"); box(X(p) - 1.2 * z, Y(6.4), 2.4 * z, 2.4 * z, "#ffd23e", .3 * z); text(Math.round(g.slow.v * 3.6), X(p), Y(5.2), 1.5 * z, "#111", 2.2 * z); }
   const open = g.phase === "doors" ? (g.t < T_BOARD ? ease(clamp(g.t / T_OPEN)) : 1 - ease(clamp((g.t - T_BOARD) / (T_CLOSE - T_BOARD - .1)))) : 0;
   if(g.mate && !title){                                // となりの電車は、1本奥の線路に
-    const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, color:g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
+    const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, color:g.mate.pass ? g.mate.pass[passFronts().indexOf(mateFront())][1] : g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
     box(0, Y(.25), CW, 1.2 * z, wx("#7f776c", "ground")); for(const ps of g.passed) if(X(ps.at + 2) > 0 && X(ps.at - PASS_LEN) < CW){
       const a = ps.at - PASS_LEN, b = ps.at + 2; rect(a, b, .2, 1.2, wx("#aeb6bb")); for(let q = a + 4; q < b; q += 9) rect(q, q + .35, 1.2, 8.6, wx("#77838b")); rect(a - .5, b + .5, 8.6, 9, wx("#56616a"));
       for(const q of [a + 12, ps.at - 5]){ rect(q - 3.1, q + 3.1, 6.3, 8.3, "#39434c", .15); rect(q - 3, q + 3, 6.4, 8.2, "#fff", .1); rect(q - 3, q + 3, 6.4, 6.75, g.mate.color); text(ps.name, X(q), Y(7.35), .85 * z, "#1c242b", 5.6 * z, "center", 900); }
@@ -790,8 +812,13 @@ function drawCab(){
   g.rails = rails4;
   // P0: 手前の端 / P1: 奥の端 / toward: こちらへ向かってくる
   const oncoming = (x, color, from) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, P0, P1:P0 + 60, toward:true }); };
-  if(playing && rand(g.idx * 5 + g.dir + 2) > .35) oncoming(rails4[rails4.length - 1], line.color, .95);
-  if(mate){ if(rand(g.idx * 5 + g.dir + 9) > .4) oncoming(rails4[2], mate.color, .6); const f1 = mateFront(); trains.push({ x:rails4[1], color:mate.color, P0:f1 - MATE_LEN, P1:f1, toward:false }); }
+  if(playing && rand(g.idx * 5 + g.dir + 2) > (mate ? .15 : .35)) oncoming(rails4[rails4.length - 1], line.color, .95);
+  if(playing && mate && rand(g.idx * 5 + g.dir + 6) > .5) oncoming(rails4[3], line.color, 1.9);
+  if(mate){
+    const hue = k => mate.pass ? mate.pass[k % mate.pass.length][1] : mate.color, at = (f, color, len) => trains.push({ x:rails4[1], color, P0:f - len, P1:f, toward:false });
+    if(rand(g.idx * 5 + g.dir + 9) > .2) oncoming(rails4[2], hue(1), .6); if(rand(g.idx * 5 + g.dir + 11) > .4) oncoming(rails4[2], hue(0), 1.5);
+    if(mate.pass) passFronts().forEach((f, k) => at(f, hue(k), 100)); else at(mateFront(), mate.color, MATE_LEN);
+  }
 
   const here = openAt(g.x + NEAR), gates = g.portals.filter(p => p.into && p.at > g.x + NEAR && p.at < g.x + FAR).map(p => p.at);
   const anyAir = here || g.portals.some(p => p.at > g.x && p.at < g.x + FAR);
