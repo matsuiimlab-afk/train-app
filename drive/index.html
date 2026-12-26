@@ -193,6 +193,7 @@ const ACC = { "2":1.7, "1":.85, "0":-.04, "-1":-.7, "-2":-1.4, "-3":-2.3 };
 const REAL_KM = {
   "有楽町線":[2.2,1.4,1.8,1.4,1.5,1,1,1.2,.9,1.1,1.3,1.6,1.1,.9,.9,.9,1,.5,.7,1.3,1.4,1.7,1.5],
   "山手線":[.8,1.1,1.2,1.5,1.3,.9,2,.9,1.2,1.5,1.6,1.2,1.5,.7,1.3,1.4,.9,1.2,1.8,1.1,.7,1.6,.8,.5,1.1,1.1,.6,1,.7,1.3],
+  "中央線":[1.3,1.3,4,3.7,4.4,1.4,1.2,1.4,1.9,1.9,1.6,1.6,1.7,1.7,2.3,1.4,1.7,3,3.3,2.3,4.3,2.4,3.3],
   "丸ノ内線":[1.5,1.2,.9,1,1.1,1.1,.8,.3,.7,.9,1,1.3,.9,.7,1,1.1,.6,.9,.8,.8,.8,1.8,1.2,1.8],
 };
 const KM_SCALE = 1 / 3, MIN_LEG = 200;
@@ -201,6 +202,15 @@ const KM_SCALE = 1 / 3, MIN_LEG = 200;
 const OPEN_AIR = {
   "有楽町線":{ stations:["和光市", "新木場"], legs:{ 0:[[0, .65]], 22:[[.45, 1]] } },
   "丸ノ内線":{ stations:["四ツ谷", "後楽園", "茗荷谷"], legs:{ 10:[[.88, 1]], 11:[[0, .12]], 18:[[.42, .6]], 20:[[.75, 1]], 21:[[0, 1]], 22:[[0, .05]] } },
+};
+// 地上を走る路線の特徴（おおよそ。区間番号は OPEN_AIR と同じ数え方）
+// tunnels: トンネル / rivers: 川を渡る鉄橋 / high: 高架で街を見下ろす区間 / straight: ほぼまっすぐな区間
+const LAND = {
+  "中央線":{
+    tunnels:{ 3:[[.07, .18]] },                        // 四ツ谷を出てすぐの御所トンネル
+    rivers:{ 18:[[.52, .68]] },                        // 立川〜日野の多摩川
+    high:[0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], straight:[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+  },
 };
 const T_OPEN = .9, T_BOARD = 3.9, T_CLOSE = 4.9;       // 停車中: 開く→乗り降り→閉まる（経過秒）
 const RULE = {
@@ -304,14 +314,21 @@ function openAt(s){                                    // 今の区間の、出�
   const to = nextIdx();
   if(s < PLAT_END + 2 || to < 0) return stationOpen(g.idx);   // ホームのあたりは駅に合わせる
   if(s > g.D - PLAT - 2) return stationOpen(to);
-  if(!line.under) return true;
-  const lo = legNo(g.idx, to), f = (forward(g.idx, to) ? s : g.D - s) / g.D;
-  return (((OPEN_AIR[line.name] || {}).legs || {})[lo] || []).some(([a, b]) => f >= a && f <= b);
+  return line.under ? inRange((OPEN_AIR[line.name] || {}).legs, s) : !inRange((LAND[line.name] || {}).tunnels, s);
+}
+function inRange(legs, s){                             // 今の区間の s(m) の場所が、割合で書いた範囲に入るか
+  const to = nextIdx(); if(!legs || to < 0) return false;
+  const f = (forward(g.idx, to) ? s : g.D - s) / g.D;
+  return (legs[legNo(g.idx, to)] || []).some(([a, b]) => f >= a && f <= b);
+}
+function landAt(s){                                    // 地形: 川の上 / 高架 / ふつう
+  const L = LAND[line.name], to = nextIdx(); if(!L || to < 0) return "";
+  return inRange(L.rivers, s) ? "river" : L.high.includes(legNo(g.idx, to)) ? "high" : "";
 }
 // トンネルの出入口: 地上と地下が入れかわる場所。運転席の絵の区画の境目にそろえる
 function findPortals(){
   const out = [];
-  if(!line.under) return out;
+  if(!line.under && !(LAND[line.name] || {}).tunnels) return out;
   for(let s = -PLAT, was = openAt(s); s <= g.D + PLAT_END + 20; s += 1){
     const now = openAt(s); if(now !== was){ out.push({ at:Math.round((s + g.past) / SEG) * SEG - g.past, into:!now }); was = now; }
   }
@@ -329,12 +346,13 @@ function prepareLeg(){
   chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
   g.bends = [];
+  const straight = ((LAND[line.name] || {}).straight || []).includes(legNo(g.idx, to));
   for(let s = 50 + rand(seed + 1) * 50, i = 0; ; i++){
     const len = mix(70, 170, rand(seed + i * 3 + 2)), end = s + len;
     if(end > g.D - 95) break;
     const prev = g.bends[i - 1], flipSide = rand(seed + i * 3 + 3) < .72;
     const side = prev ? (flipSide ? -Math.sign(prev.k) : Math.sign(prev.k)) : rand(seed + 4) > .5 ? 1 : -1;
-    g.bends.push({ from:s, to:end, k:side * mix(.0035, .0095, rand(seed + i * 3 + 4)) });
+    g.bends.push({ from:s, to:end, k:side * mix(.0035, .0095, rand(seed + i * 3 + 4)) * (straight ? .12 : 1) });
     s = end + 15 + rand(seed + i * 3 + 5) * 70;
   }
   const tight = [...g.bends].sort((a, b) => Math.abs(b.k) - Math.abs(a.k))[0];
@@ -342,7 +360,7 @@ function prepareLeg(){
   g.legT = 0; g.over = 0; g.forced = false; g.hinted = "";
   // 走る時間: 上限の9割で走り、ほどよく加減速した時間＋ゆとり
   const v = RULE[level].max * .9;
-  g.plan = Math.round(v / 1.5 / 2 + v / 1.2 / 2 + g.D / v + (g.slow ? 8 + (g.slow.to - g.slow.from) / 25 : 0) + (level === "easy" ? 17 : 7));
+  g.plan = Math.round(v / 1.5 / 2 + v / 1.2 / 2 + g.D / v + (g.slow ? 8 + (g.slow.to - g.slow.from) / 25 : 0) + 1);
   g.arr = to5(g.dep + g.plan * 1000);
   showNext(line.st[nextIdx()][0]);
 }
@@ -635,9 +653,9 @@ function drawSide(){
   }
 }
 
-// ===== 運転席からの景色（有楽町線・丸ノ内線・山手線） =====
+// ===== 運転席からの景色（有楽町線・丸ノ内線・山手線・中央線） =====
 // 線路に沿った位置 s(m)・左右 x(m, 右が正)・高さ h(m) を、遠近法で画面に写す。遠い区画から順に塗り重ねる
-const CAB_LINES = ["有楽町線", "丸ノ内線", "山手線"], SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
+const CAB_LINES = ["有楽町線", "丸ノ内線", "山手線", "中央線"], SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
 const PLAT = 75, PLAT_END = 10;                        // ホーム: 停止位置の75m手前から10m先まで
 const WALL_L = -2.6, WALL_R = 6.4, CEIL = 5.2, EDGE = -1.6, BACK = -7, TRACK2 = 4.2;
 let view = "side";
@@ -687,8 +705,9 @@ function drawCab(){
     const slab = (x1, x2, h, col, a = n, b = s1) => quad([P(x1, h, a), P(x2, h, a), P(x2, h, b), P(x1, h, b)], col);
 
     if(air){
-      slab(-40, 44, -.15, wx(i % 2 ? "#86a978" : "#7fa271", "ground")); slab(-4.2, 8, 0, beam("#8f867a", d, .8, env.snow ? "ground" : ""));
-      openAir(i, s0, s1, n, st, { P, quad, face, wall, slab, f });
+      const land = landAt(s0 + SEG / 2);
+      if(land === "river") slab(-60, 64, -9, wx(i % 2 ? "#5e93b3" : "#6a9fbd")); else slab(-40, 44, land ? -7 : -.15, wx(i % 2 ? "#86a978" : "#7fa271", "ground")); slab(-4.2, 8, 0, beam("#8f867a", d, .8, env.snow ? "ground" : ""));
+      openAir(i, s0, s1, n, st, land, { P, quad, face, wall, slab, f });
     } else {
     slab(st ? EDGE : WALL_L, WALL_R, 0, tone(98, 92, 84, k * .8));
     slab(st ? BACK : WALL_L, WALL_R, CEIL, st ? tone(206, 212, 215, k) : tone(112, 118, 122, k * .8));
@@ -785,24 +804,31 @@ function weatherTick(dt, outside){                     // 雨つぶ・雪を増�
   if(outside) for(let n = (env.rain ? 26 : 12) * dt * (1 + Math.abs(g.v) / 12); n > 0; n--) if(Math.random() < n && drops.length < 170)
     drops.push({ x:CW * (.04 + Math.random() * .92), y:CH * (.04 + Math.random() * .7), r:env.snow ? 1.5 + Math.random() * 3 : 2 + Math.random() * 3.5, snow:env.snow, w:CW });
   const a0 = wiperAngle(), before = wipe;
-  wipe = (wipe + dt / 1.5) % 1;
+  if(outside) wipe = (wipe + dt / 1.5) % 1;
+  else {                                               // 地下では、端（たたんだ位置）まで戻ったら止める。残った水滴は乾いて消える
+    if(wipe > 0) wipe = wipe + dt / 1.5 >= 1 ? 0 : wipe + dt / 1.5;
+    drops = drops.filter(d => (d.r -= dt * 1.2) > .4);
+  }
   if((before < .5) !== (wipe < .5)) burst(260, .06, .18);   // 端で「コトン」
   const a1 = wiperAngle(), lo = Math.min(a0, a1) - .02, hi = Math.max(a0, a1) + .02;
   drops = drops.filter(d => { const ang = Math.atan2(py - d.y, d.x - px), r = Math.hypot(d.x - px, py - d.y); return !(r < L && r > L * .25 && ang >= lo && ang <= hi); });
 }
-function openAir(i, s0, s1, n, st, { P, quad, face, wall, slab, f }){   // 地上の区画: 建物・木・柵・架線柱、地上駅の屋根
+function openAir(i, s0, s1, n, st, land, { P, quad, face, wall, slab, f }){   // 地上の区画: 建物・木・柵・架線柱、地上駅の屋根
   const u = f / Math.max(1, s0 - g.x), ahead = s0 > g.x + NEAR + .5;
-  for(const side of [-1, 1]){
-    const q = i * 2 + (side > 0 ? 1 : 0), r = rand(q + 9), x = side * (13 + rand(q + 3) * 8) + (side > 0 ? 4 : 0), w = 7 + r * 5, h = 5 + rand(q + 5) * 13;
+  const foot = land === "high" ? -7 : 0;               // 高架では、建物の足元がずっと下にある
+  if(land !== "river") for(const side of [-1, 1]){
+    const q = i * 2 + (side > 0 ? 1 : 0), r = rand(q + 9), x = side * (13 + rand(q + 3) * 8) + (side > 0 ? 4 : 0), w = 7 + r * 5, h = foot * .5 + 5 + rand(q + 5) * 13;
     if(i % 3 === (side > 0 ? 1 : 0) && r > .25){        // 建物: 線路側の壁と、こちらを向いた壁
       const col = [[wx("#b9aa97"), wx("#d6c9b6")], [wx("#93a7b6"), wx("#b4c5d1")], [wx("#a59a94"), wx("#c8beb8")]][Math.floor(r * 2.99)];
-      quad([P(x, 0, n), P(x, h, n), P(x, h, s1 + 3), P(x, 0, s1 + 3)], col[0]);
-      if(ahead){ face(side < 0 ? x - w : x, side < 0 ? x : x + w, 0, h, s0, col[1]); if(u > 2.5) for(let y = 1.4; y < h - 1; y += 2.6) for(let m = 0; m < 3; m++) face((side < 0 ? x - w : x) + w * (.12 + m * .29), (side < 0 ? x - w : x) + w * (.3 + m * .29), y, y + 1.3, s0, wx("#eef4f6", rand(q * 9 + y * 3 + m) > .4 ? "lit" : "")); }
-    } else if(ahead && r < .5 && !(st && side < 0)){
+      quad([P(x, foot, n), P(x, h, n), P(x, h, s1 + 3), P(x, foot, s1 + 3)], col[0]);
+      if(ahead){ face(side < 0 ? x - w : x, side < 0 ? x : x + w, foot, h, s0, col[1]); if(u > 2.5) for(let y = foot + 1.4; y < h - 1; y += 2.6) for(let m = 0; m < 3; m++) face((side < 0 ? x - w : x) + w * (.12 + m * .29), (side < 0 ? x - w : x) + w * (.3 + m * .29), y, y + 1.3, s0, wx("#eef4f6", rand(q * 9 + y * 3 + m) > .4 ? "lit" : "")); }
+    } else if(ahead && !foot && r < .5 && !(st && side < 0)){
       const tx = side * 10 + (side > 0 ? 3 : 0), [px, py] = P(tx, 3.1, s0); face(tx - .18, tx + .18, 0, 2.4, s0, wx("#7a5b43")); c.fillStyle = wx("#5d9c62", env.snow ? "ground" : ""); c.beginPath(); c.arc(px, py, 1.7 * u, 0, 7); c.fill();
     }
   }
-  const near = Math.max(0, s0 - g.x), fence = i % 2 ? "#c3cacd" : "#b7bfc3"; wall(8, 0, 1.2, beam(fence, near, .55)); if(!st) wall(-4.2, 0, 1.2, beam(fence, near, .75));
+  const near = Math.max(0, s0 - g.x), fence = i % 2 ? "#c3cacd" : "#b7bfc3", fh = land === "river" ? .35 : 1.2;
+  wall(8, 0, fh, beam(fence, near, .55)); if(!st) wall(-4.2, 0, fh, beam(fence, near, .75));
+  if(land === "river" && ahead) for(const x of [-4.2, 8]){ face(x - .06, x + .06, .35, 1.3, s0, beam("#8fa0aa", near, .6)); wall(x, 1.2, 1.3, beam("#8fa0aa", near, .6)); }   // 鉄橋の手すり
   for(const t of [0, TRACK2]) slab(t - .025, t + .025, 5.3, env.night ? "#56616b" : wx("#3b444b"));
   if(i % 10 === 0 && ahead){ face(8.1, 8.4, 0, 6.8, s0, wx("#7c878e")); face(-4.6, -4.3, 0, 6.8, s0, wx("#7c878e")); face(-4.6, 8.4, 6.3, 6.6, s0, wx("#7c878e")); }
   if(st){ wall(BACK, 1.1, 2.3, env.night ? "#b9c3c8" : wx("#dfe5e8")); slab(BACK - .5, EDGE - .3, 5, i % 2 ? wx("#8d989f") : wx("#849097")); if(i % 2 === 0 && ahead) face(-5, -4.75, 1.1, 5, s0, wx("#77838b")); }
