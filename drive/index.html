@@ -39,6 +39,7 @@
     position:absolute; left:0; right:0; top:24%; text-align:center; font-weight:900; font-size:clamp(34px,11vw,64px); color:#fff; pointer-events:none;
     text-shadow:0 0 10px rgba(0,0,0,.6),0 3px 0 rgba(0,0,0,.6); opacity:0; transform:scale(.6); transition:opacity .15s,transform .25s cubic-bezier(.2,1.6,.4,1);
   }
+  #big.high{ top:7%; font-size:clamp(24px,7.4vw,42px); color:#ffdc3c; }   /* 景色をかくさないように、上に小さく */
   #big.on{ opacity:1; transform:none; } #big small{ display:block; font-size:.42em; }
   .desk{ display:flex; gap:12px; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); height:clamp(236px,40svh,330px); }
   .gauges{ flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
@@ -240,7 +241,7 @@ const LAND = {
     high:[0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], straight:[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
   },
 };
-// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色]
+// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色, 形]。形が express なら特急の車両
 const span = (a, b) => [...Array(b - a + 1)].map((_, i) => a + i);
 const PARALLEL = {
   "京浜東北線":[{ name:"山手線", color:"#1a8f4b", legs:span(13, 26) },                    // 田端〜品川
@@ -248,8 +249,8 @@ const PARALLEL = {
     { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(9, 12) },                              // 赤羽〜田端
     { pass:[["東海道線", "#f68b1e"], ["横須賀線", "#1069b4"]], legs:span(27, 34) }],         // 品川〜横浜
   "山手線":[{ name:"京浜東北線", color:"#00b2e5", legs:[...span(0, 5), ...span(22, 29)] },
-    { pass:[["成田エクスプレス", "#c8102e"], ["横須賀線", "#1069b4"]], legs:[6] },            // 品川〜大崎
-    { pass:[["埼京線", "#00ac9a"], ["湘南新宿ライン", "#e21f26"], ["成田エクスプレス", "#c8102e"]], legs:span(7, 17) },   // 大崎〜池袋
+    { pass:[["成田エクスプレス", "#c8102e", "express"], ["横須賀線", "#1069b4"]], legs:[6] },            // 品川〜大崎
+    { pass:[["埼京線", "#00ac9a"], ["湘南新宿ライン", "#e21f26"], ["成田エクスプレス", "#c8102e", "express"]], legs:span(7, 17) },   // 大崎〜池袋
     { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(18, 21) }],                            // 池袋〜田端
   "中央線":[{ name:"総武線", color:"#ffd400", legs:span(2, 10) }],                          // 御茶ノ水〜三鷹
 };
@@ -270,7 +271,7 @@ const RULE = {
 const CLOTHES = ["#e2654f", "#3f86c9", "#4da673", "#e0a52e", "#8c6bb8"], HAIR = ["#3a2a20", "#1f1f26", "#6b4a2c"];
 
 let line, level = "easy";
-const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", passed:[], bends:[], portals:[], legs:1, last:false };
+const g = { phase:"title", t:0, idx:0, dir:1, x:0, v:0, a:0, notch:-3, D:500, past:0, legT:0, plan:60, slow:null, over:0, forced:false, scores:[], hinted:"", doctor:null, doctors:0, passed:[], bends:[], portals:[], legs:1, last:false };
 const cam = { near:1, fx:.72 };
 
 // 駅や景色ごとに決まった乱数（毎回同じ景色になる）
@@ -345,7 +346,7 @@ function mateNote(dt){                                 // 抜いた・抜かれ�
   m.side = s;
 }
 function mateInView(){ const f = mateFront(); return f > g.x + 11 && f - (g.mate.pass ? 100 : MATE_LEN) < g.x + 110; }   // 運転席の窓から見えるか
-const passFronts = () => g.mate.pass.map((_, k) => -150 + 26 * (g.legT - g.mate.delay - k * 24));   // 通過する電車は、後ろから次々に来る
+const passFronts = () => g.mate.pass.map((_, k) => -150 + 26 * (g.legT - g.mate.delay - k * 17));   // 通過する電車は、後ろから次々に来る
 function mateFront(){                                  // となりの電車の先頭の位置(m)。同じ駅を出て、次の駅に止まる
   const m = g.mate, t = Math.max(0, g.legT - m.delay);
   if(m.pass){ const fs = passFronts(); return fs.find(f => f - 100 < g.x + 60) ?? fs[fs.length - 1]; }   // いちばん近くの1本
@@ -361,6 +362,19 @@ function mateFront(){                                  // となりの電車の�
     rest -= MATE_STOP;
   }
   return g.D;
+}
+
+// ===== たまに来るドクターイエロー =====
+const DOCTOR_RATE = .1, DOCTOR_LEN = 120, DOCTOR_V = 25;   // 1区間に来る確率、長さ(m)、速さ(m/s)
+const DOCTOR_ALWAYS = new URLSearchParams(location.search).has("doctor");   // ?doctor を付けて開くと毎回来る
+function planDoctor(){ g.doctor = DOCTOR_ALWAYS || Math.random() < DOCTOR_RATE ? { at:mix(.12, .4, Math.random()), t0:null, seen:false } : null; }
+const doctorNose = () => g.doctor && g.doctor.t0 !== null ? g.doctor.from - DOCTOR_V * (g.legT - g.doctor.t0) : null;   // 向かってくる先頭の位置
+function doctorTick(){
+  const d = g.doctor; if(!d) return;
+  if(d.t0 === null){ if(g.x > g.D * d.at && g.v > 3){ d.t0 = g.legT; d.from = g.x + 235; } return; }
+  if(!d.seen && doctorNose() - g.x < (view === "cab" && hasCab() ? 130 : 45)){
+    d.seen = true; g.doctors++; shout("ドクターイエロー！！", "", 2.6, true); tones([79, 84, 88, 91, 88, 91, 96], .09, .35, .16);
+  }
 }
 
 // ===== 天気と時間（外を走る時だけ効く） =====
@@ -448,12 +462,16 @@ function prepareLeg(){
   const to = nextIdx(), km = REAL_KM[line.name];
   g.D = km ? Math.round(Math.max(MIN_LEG, km[legNo(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(legNo(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
   g.portals = findPortals();
+  planDoctor();
   const side = (PARALLEL[line.name] || []).find(p => p.legs.includes(legNo(g.idx, to)));
   // 通過駅。at: となりの電車の先頭が止まる位置
   g.passed = ((PASSED[line.name] || {})[legNo(g.idx, to)] || []).map(([name, kana, d]) => { const f = d / km[legNo(g.idx, to)]; return { name, kana, at:g.D * (forward(g.idx, to) ? f : 1 - f) + PASS_LEN / 2 }; }).sort((a, b) => a.at - b.at);
   const R4 = k => rand(seed + 40 + k), period = mix(32, 48, R4(0));
   g.mate = side ? { ...side, delay:1 + R4(1) * 9, v:RULE[level].max * mix(.7, 1, rand(seed + 41)), period, swing:period * mix(.05, .068, R4(2)), wave:R4(3) * 6.283, start:mix(-5, 4.5, R4(4)), dwell:mix(9, 18, R4(5)), side:0, note:"", noteT:0 } : null;
-  if(g.mate && side.pass){ const turn = Math.floor(R4(6) * side.pass.length); g.mate.pass = [...side.pass.slice(turn), ...side.pass.slice(0, turn), side.pass[turn]]; }   // 来る順番を区間ごとに変える
+  if(g.mate && side.pass){ const turn = Math.floor(R4(6) * side.pass.length); g.mate.pass = [...side.pass.slice(turn), ...side.pass.slice(0, turn), side.pass[turn]];
+    const list = g.mate.pass, ex = list.findIndex(p => p[2]), first = R4(7) < .6;   // 来る順番を区間ごとに変える。1区間で1〜2本しか見られないので、特急は1本目に来やすくする
+    if(ex > 0 && first) list.unshift(list.splice(ex, 1)[0]);
+  }
   if(g.mate && g.passed.length) meetAtPassed(seed);
   chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
@@ -484,7 +502,7 @@ function showNext(name){
 }
 function say(s){ if($("msg").textContent !== s) $("msg").textContent = s; }
 let bigTimer;
-function shout(a, b = "", sec = 1.7){ $("big").innerHTML = a + (b ? `<small>${b}</small>` : ""); $("big").classList.add("on"); clearTimeout(bigTimer); bigTimer = setTimeout(() => $("big").classList.remove("on"), sec * 1000); }
+function shout(a, b = "", sec = 1.7, high = false){ $("big").classList.toggle("high", high); $("big").innerHTML = a + (b ? `<small>${b}</small>` : ""); $("big").classList.add("on"); clearTimeout(bigTimer); bigTimer = setTimeout(() => $("big").classList.remove("on"), sec * 1000); }
 
 function enter(p){
   g.phase = p; g.t = 0;
@@ -543,7 +561,7 @@ function tick(dt){
   g.t += dt;
   weatherTick(dt, (view === "cab" ? openAt(g.x + NEAR) : false));
   if(g.phase === "judge" || g.phase === "back") g.legT += dt;   // となりの電車は、自分が止まっても動き続ける
-  if(g.phase === "run") mateNote(dt);
+  if(g.phase === "run"){ mateNote(dt); doctorTick(); }
   if(g.phase === "run") drive(dt);
   else if(g.phase === "back"){
     if(g.t > .9){ g.v = -Math.min(2.5, .4 + (g.x - g.D) * .8); g.x += g.v * dt; if(g.x <= g.D + .05){ g.x = g.D; g.v = 0; arrive(0, true); } }
@@ -754,13 +772,17 @@ function drawSide(){
   if(!title && there >= 0){ sign(g.D - 4.5, there); sign(g.D - 27, there); }
   if(g.slow && !title){ const p = g.slow.from; rect(p - .08, p + .08, 0, 4, "#5a656e"); box(X(p) - 1.2 * z, Y(6.4), 2.4 * z, 2.4 * z, "#ffd23e", .3 * z); text(Math.round(g.slow.v * 3.6), X(p), Y(5.2), 1.5 * z, "#111", 2.2 * z); }
   const open = g.phase === "doors" ? (g.t < T_BOARD ? ease(clamp(g.t / T_OPEN)) : 1 - ease(clamp((g.t - T_BOARD) / (T_CLOSE - T_BOARD - .1)))) : 0;
+  if(g.doctor && g.doctor.t0 !== null && !title){       // ドクターイエローは、いちばん奥の線路に
+    const Y1 = Y; Y = h => Y1(h + (g.mate ? 2 : 1.1)); box(0, Y(.25), CW, 2.2 * z, openAt(g.x) ? wx("#7f776c", "ground") : "#262d33"); box(0, Y(.28), CW, .16 * z, "#cfd6da"); doctorSide(doctorNose()); Y = Y1;
+  }
   if(g.mate && !title){                                // となりの電車は、1本奥の線路に
     const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, color:g.mate.pass ? g.mate.pass[passFronts().indexOf(mateFront())][1] : g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
     box(0, Y(.25), CW, 1.2 * z, wx("#7f776c", "ground")); for(const ps of g.passed) if(X(ps.at + 2) > 0 && X(ps.at - PASS_LEN) < CW){
       const a = ps.at - PASS_LEN, b = ps.at + 2; rect(a, b, .2, 1.2, wx("#aeb6bb")); for(let q = a + 4; q < b; q += 9) rect(q, q + .35, 1.2, 8.6, wx("#77838b")); rect(a - .5, b + .5, 8.6, 9, wx("#56616a"));
       for(const q of [a + 12, ps.at - 5]){ rect(q - 3.1, q + 3.1, 6.3, 8.3, "#39434c", .15); rect(q - 3, q + 3, 6.4, 8.2, "#fff", .1); rect(q - 3, q + 3, 6.4, 6.75, g.mate.color); text(ps.name, X(q), Y(7.35), .85 * z, "#1c242b", 5.6 * z, "center", 900); }
     }
-    box(0, Y(.28), CW, .16 * z, "#cfd6da"); train(0);
+    box(0, Y(.28), CW, .16 * z, "#cfd6da");
+    if(keep[1] && g.mate.pass && g.mate.pass[passFronts().indexOf(g.x)][2]) expressSide(g.x); else train(0);
     if(!g.mate.pass && !g.passed.length) for(const S of [0, g.D]) rect(S - PASS_LEN + 5, S + MATE_AHEAD + 7, -.6, 1.15, wx("#aeb6bb"));   // 間にあるホーム
     [g.x, line, Y, g.v] = keep; X = X0;
   }
@@ -811,18 +833,21 @@ function drawCab(){
   const rails4 = !mate ? [0, TRACK2] : cross ? [0, 7.6, 11.8, 16] : g.passed.length ? [0, 4.2, 11.8, 16] : [0, 4.2, 8.4, 12.6], EXT = !mate ? 0 : cross || g.passed.length ? 11.8 : 8.4;
   g.rails = rails4;
   // P0: 手前の端 / P1: 奥の端 / toward: こちらへ向かってくる
-  const oncoming = (x, color, from) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, P0, P1:P0 + 60, toward:true }); };
+  const oncoming = (x, color, from, style) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, style, P0, P1:P0 + (style ? 100 : 60), toward:true }); };
+  // ドクターイエローが来る区間では、その線路のほかの電車を消しておく
+  const dn = playing ? doctorNose() : null, dTrack = rails4.length > 2 ? rails4[2] : TRACK2;
   if(playing && rand(g.idx * 5 + g.dir + 2) > (mate ? .15 : .35)) oncoming(rails4[rails4.length - 1], line.color, .95);
   if(playing && mate && rand(g.idx * 5 + g.dir + 6) > .5) oncoming(rails4[3], line.color, 1.9);
   if(mate){
-    const hue = k => mate.pass ? mate.pass[k % mate.pass.length][1] : mate.color, at = (f, color, len) => trains.push({ x:rails4[1], color, P0:f - len, P1:f, toward:false });
-    if(rand(g.idx * 5 + g.dir + 9) > .2) oncoming(rails4[2], hue(1), .6); if(rand(g.idx * 5 + g.dir + 11) > .4) oncoming(rails4[2], hue(0), 1.5);
-    if(mate.pass) passFronts().forEach((f, k) => at(f, hue(k), 100)); else at(mateFront(), mate.color, MATE_LEN);
+    const hue = k => mate.pass ? mate.pass[k % mate.pass.length][1] : mate.color, shape = k => mate.pass ? mate.pass[k % mate.pass.length][2] : undefined, at = (f, color, len, style) => trains.push({ x:rails4[1], color, style, P0:f - len, P1:f, toward:false });
+    if(rand(g.idx * 5 + g.dir + 9) > .2) oncoming(rails4[2], hue(1), .6, shape(1)); if(rand(g.idx * 5 + g.dir + 11) > .4) oncoming(rails4[2], hue(0), 1.5, shape(0));
+    if(mate.pass) passFronts().forEach((f, k) => at(f, hue(k), 100, shape(k))); else at(mateFront(), mate.color, MATE_LEN);
   }
 
   const here = openAt(g.x + NEAR), gates = g.portals.filter(p => p.into && p.at > g.x + NEAR && p.at < g.x + FAR).map(p => p.at);
   const anyAir = here || g.portals.some(p => p.at > g.x && p.at < g.x + FAR);
   c.save(); c.translate(cx, cy); c.rotate(-lean); c.scale(1.04, 1.04); c.translate(-cx, -cy);
+  if(dn !== null){ for(let q = trains.length - 1; q >= 0; q--) if(trains[q].x === dTrack) trains.splice(q, 1); trains.push({ x:dTrack, color:"#1f56a5", style:"doctor", P0:dn, P1:dn + DOCTOR_LEN, toward:true }); }
   c.fillStyle = "#07090b"; c.fillRect(-CW, -CH, CW * 3, CH * 3);
   if(anyAir){                                          // 空と遠くの街（地下からは出口の先だけに見える）
     const sky = c.createLinearGradient(0, 0, 0, cy), [k0, k1] = skyOf(); sky.addColorStop(0, k0); sky.addColorStop(1, k1);
@@ -884,6 +909,7 @@ function drawCab(){
     }
     const drawTrains = list => { for(const tr of list) if(s1 > tr.P0 && s0 < tr.P1 && (air || tr.x < WALL_R)){   // 電車の横っ腹 → 手前を向いた顔
       const a = Math.max(n, tr.P0), b = Math.min(s1, tr.P1), x = tr.x - 1.4, rgb = [1, 3, 5].map(q => parseInt(tr.color.slice(q, q + 2), 16)), q = Math.max(k, .5);
+      if(tr.style){ express(tr, a, b, s0, s1, q, rgb, { P, quad, tone, f }); continue; }
       if(b > a){
         const side = (h1, h2, col, e1 = a, e2 = b) => quad([P(x, h1, e1), P(x, h2, e1), P(x, h2, e2), P(x, h1, e2)], col);
         side(.7, 3.8, tone(214, 220, 225, q)); side(1.1, 1.45, tone(...rgb, q)); side(3.5, 3.65, tone(...rgb, q));
@@ -980,6 +1006,63 @@ function weatherTick(dt, outside){                     // 雨つぶ・雪を増�
   if((before < .5) !== (wipe < .5)) burst(260, .06, .18);   // 端で「コトン」
   const a1 = wiperAngle(), lo = Math.min(a0, a1) - .02, hi = Math.max(a0, a1) + .02;
   drops = drops.filter(d => { const ang = Math.atan2(py - d.y, d.x - px), r = Math.hypot(d.x - px, py - d.y); return !(r < L && r > L * .25 && ang >= lo && ang <= hi); });
+}
+// 先頭がとがった電車。nose: とがった部分の長さ / low: 鼻先の高さ / ws: 窓ガラスの範囲(鼻先からの割合)
+const SHAPES = {
+  express:{ nose:6, low:1.7, ws:[.12, .62], body:[240, 243, 245], roof:[200, 16, 46], line:[200, 16, 46], band:[24, 28, 34] },   // 白い車体、赤い屋根、黒い窓の帯
+  doctor:{ nose:12, low:1.25, ws:[.34, .58], body:[255, 205, 16], roof:[255, 214, 48], line:[31, 86, 165] },                    // 黄色い車体に青い帯
+};
+function express(tr, a, b, s0, s1, q, rgb, { P, quad, tone, f }){
+  const S = SHAPES[tr.style], NOSE = S.nose, x = tr.x - 1.4, x2 = tr.x + 1.4, body = tone(...S.body, q), roof = tone(...S.roof, q), stripe = tone(...S.line, q), skirt = tone(96, 104, 112, q), black = tone(24, 28, 34, q);
+  const topAt = s => { const e = clamp(Math.min(s - tr.P0, tr.P1 - s) / NOSE); return mix(S.low, 3.85, Math.sin(e * 1.571)); };   // 屋根の高さ。両はしは低くなる
+  const side = (h1, h2, col, e1, e2) => { const p1 = topAt(e1), p2 = topAt(e2); if(Math.max(p1, p2) > h1) quad([P(x, h1, e1), P(x, Math.min(h2, p1), e1), P(x, Math.min(h2, p2), e2), P(x, h1, e2)], col); };
+  if(b > a){
+    const cuts = [a]; for(let e = Math.ceil(a - tr.P0); e < b - tr.P0; e++) if(e <= NOSE || tr.P1 - tr.P0 - e <= NOSE) cuts.push(tr.P0 + e); cuts.push(b);
+    for(let n = cuts.length - 2; n >= 0; n--){
+      const e1 = cuts[n], e2 = cuts[n + 1];
+      side(.6, 3.85, body, e1, e2); side(.6, .95, skirt, e1, e2);
+      if(S.band){ side(3.2, 3.85, roof, e1, e2); side(1.95, 3.05, black, e1, e2); side(1.55, 1.68, stripe, e1, e2); }
+      else { side(1.5, 1.98, stripe, e1, e2); side(1.32, 1.4, stripe, e1, e2); }
+      quad([P(x, topAt(e1), e1), P(x2, topAt(e1), e1), P(x2, topAt(e2), e2), P(x, topAt(e2), e2)], roof);   // 屋根（とがった所だけ上から見える）
+    }
+    for(let w = Math.floor((a - tr.P0) / 2); w * 2 < b - tr.P0; w++){  // 窓。電車にくっついて動く
+      const e1 = Math.max(a, tr.P0 + w * 2 + (S.band ? .2 : .5)), e2 = Math.min(b, tr.P0 + w * 2 + (S.band ? 1.8 : 1.5)), mid = (e1 + e2) / 2;
+      if(e2 > e1 && mid - tr.P0 > NOSE + 1 && tr.P1 - mid > NOSE + 1 && (S.band || w % 5)) side(2.2, 2.85, env.night ? "#fbefc9" : S.band ? tone(74, 90, 104, q) : tone(44, 54, 66, q), e1, e2);
+    }
+    for(let w = Math.ceil((a - tr.P0) / 20); w * 20 < b - tr.P0; w++) if(w > 0) side(.6, 3.85, tone(40, 46, 52, q), Math.max(a, tr.P0 + w * 20 - .2), Math.min(b, tr.P0 + w * 20 + .2));
+  }
+  if(tr.P0 >= s0 && tr.P0 < s1 && tr.P0 > g.x + 1.5){  // こちらを向いた顔: 低い鼻先から、窓がななめに立ち上がる
+    const z0 = tr.P0, slices = (u1, u2, col, inset = .05) => { for(let u = 5; u >= 0; u--){ const m1 = z0 + NOSE * mix(u1, u2, u / 6), m2 = z0 + NOSE * mix(u1, u2, (u + 1) / 6); quad([P(x + inset, topAt(m1), m1), P(x2 - inset, topAt(m1), m1), P(x2 - inset, topAt(m2), m2), P(x + inset, topAt(m2), m2)], col); } };
+    slices(S.ws[1], 1, roof); slices(S.ws[0], S.ws[1], black, S.band ? .05 : .45); slices(0, S.ws[0], body);
+    if(!S.band) for(const [u1, u2] of [S.ws]) for(const e of [x + .05, x2 - .45]) for(let u = 5; u >= 0; u--){ const m1 = z0 + NOSE * mix(u1, u2, u / 6), m2 = z0 + NOSE * mix(u1, u2, (u + 1) / 6); quad([P(e, topAt(m1), m1), P(e + .4, topAt(m1), m1), P(e + .4, topAt(m2), m2), P(e, topAt(m2), m2)], body); }   // 窓の両わきも車体の色
+    const u1 = z0 + NOSE * mix(...S.ws, .2), u2 = z0 + NOSE * mix(...S.ws, .75); quad([P(x + .6, topAt(u1), u1), P(x + 1.05, topAt(u1), u1), P(x + 1.25, topAt(u2), u2), P(x + .85, topAt(u2), u2)], "rgba(255,255,255,.16)");
+    const front = (h1, h2, col) => quad([P(x, h1, z0), P(x2, h1, z0), P(x2, h2, z0), P(x, h2, z0)], col);
+    front(.5, S.low, body); front(.5, .8, skirt); if(S.band) front(1.45, 1.6, stripe);
+    for(const lx of [x + .5, x2 - .5]){ const [px, py] = P(lx, 1.08, z0), r = Math.max(1.5, (tr.toward ? .17 : .12) * f / (z0 - g.x)); if(tr.toward){ c.fillStyle = "rgba(255,246,200,.3)"; c.beginPath(); c.arc(px, py, r * 2.8, 0, 7); c.fill(); } c.fillStyle = tr.toward ? "#fffbe2" : "#ff4a36"; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }
+  }
+}
+function expressSide(front){                           // 横からの画面で、奥の線路を走る特急
+  const L = 98, tail = front - L, N = 7, top = 5.7;
+  for(let w = 0; w < 14; w++){ const m = tail + 3 + w * 7; for(const o of [0, 1.4]){ c.fillStyle = "#30383f"; c.beginPath(); c.arc(X(m + o), Y(.72), .45 * z, 0, 7); c.fill(); } }
+  c.save(); c.beginPath(); c.moveTo(X(tail), Y(1)); c.lineTo(X(tail), Y(2.3)); c.quadraticCurveTo(X(tail + N * .45), Y(top), X(tail + N), Y(top)); c.lineTo(X(front - N), Y(top)); c.quadraticCurveTo(X(front - N * .45), Y(top), X(front), Y(2.3)); c.lineTo(X(front), Y(1)); c.closePath();
+  c.fillStyle = "#f3f5f6"; c.fill(); c.clip();
+  rect(tail, front, 4.75, top, "#c8102e"); rect(tail, front, .9, 1.35, "#8d979f"); rect(tail, front, 2.05, 2.25, "#c8102e"); rect(tail, front, 2.85, 4.5, "#181c22");
+  for(let q = tail + N + 1.5; q < front - N - 1.5; q += 2.4) rect(q, q + 1.9, 3.1, 4.25, env.night ? "#fbefc9" : "#5d7180", .15);
+  for(let k = 1; k < 7; k++){ rect(tail + k * 14 - .15, tail + k * 14 + .15, .8, top, "#2b3238"); rect(tail + k * 14 + .8, tail + k * 14 + 2, 1.35, 4.5, "#dfe4e8"); rect(tail + k * 14 + 1.1, tail + k * 14 + 1.7, 3, 4.2, "#38505f", .1); }
+  rect(front - .9, front, 1.75, 2.15, "#fff4b8", .15); rect(tail, tail + .7, 1.75, 2.15, "#ff4a36", .15);
+  c.restore();
+}
+function doctorSide(nose){                             // 横からの画面で、奥の線路を左向きに走ってくるドクターイエロー
+  const tail = nose + DOCTOR_LEN, N = 12, top = 5.6; if(X(tail) < -9 || X(nose) > CW + 9) return;
+  for(let w = 0; w < 18; w++){ const m = nose + 4 + w * 6.6; for(const o of [0, 1.4]){ c.fillStyle = "#30383f"; c.beginPath(); c.arc(X(m + o), Y(.72), .42 * z, 0, 7); c.fill(); } }
+  c.save(); c.beginPath(); c.moveTo(X(nose), Y(.9)); c.lineTo(X(nose), Y(1.7)); c.quadraticCurveTo(X(nose + N * .42), Y(top - .2), X(nose + N), Y(top)); c.lineTo(X(tail - N), Y(top)); c.quadraticCurveTo(X(tail - N * .42), Y(top - .2), X(tail), Y(1.7)); c.lineTo(X(tail), Y(.9)); c.closePath();
+  c.fillStyle = "#ffcd10"; c.fill(); c.clip();
+  rect(nose, tail, top - .5, top, "#ffdc4a"); rect(nose, tail, .8, 1.25, "#8d979f"); rect(nose, tail, 2.05, 2.75, "#1f56a5"); rect(nose, tail, 1.75, 1.87, "#1f56a5");
+  for(let q = nose + N + 1.5, k = 0; q < tail - N - 1.5; q += 2.3, k++) if(k % 5) rect(q, q + 1.3, 3.15, 4.2, env.night ? "#fbefc9" : "#2f3b48", .2);
+  for(let k = 1; k < 6; k++) rect(nose + k * 20 - .15, nose + k * 20 + .15, .8, top, "#7a6410");
+  for(const [e, d] of [[nose, 1], [tail, -1]]){ c.fillStyle = "#1a2028"; c.beginPath(); c.moveTo(X(e + d * N * .3), Y(3.75)); c.lineTo(X(e + d * N * .56), Y(5.2)); c.lineTo(X(e + d * N * .66), Y(5.2)); c.lineTo(X(e + d * N * .66), Y(3.75)); c.fill(); }
+  rect(nose, nose + 1, 1.3, 1.62, "#fff6c4", .15); rect(tail - .8, tail, 1.3, 1.62, "#ff4a36", .15);
+  c.restore();
 }
 function openAir(i, s0, s1, n, st, land, EXT, { P, quad, face, wall, slab, f }){   // 地上の区画: 建物・木・柵・架線柱、地上駅の屋根
   const u = f / Math.max(1, s0 - g.x), ahead = s0 > g.x + NEAR + .5;
@@ -1101,7 +1184,7 @@ function rails(m){ railAt += m; if(railAt > 25){ railAt %= 25; const gap = Math.
 function begin(){
   initAudio(); closeStop();
   if(!stopFrame.src) stopFrame.src = "../demo/index.html?embed=1";
-  g.scores = []; g.last = false; g.autoNight = Math.random() < .4;   // おまかせ: 昼か夜かは1回のゲームで同じ
+  g.scores = []; g.doctors = 0; g.last = false; g.autoNight = Math.random() < .4;   // おまかせ: 昼か夜かは1回のゲームで同じ
   if(nextIdx() < 0) g.dir = -g.dir;
   g.legs = line.loop ? line.st.length : g.dir > 0 ? line.st.length - 1 - g.idx : g.idx;   // 終点まで（環状線は1周）
   launch();
@@ -1138,7 +1221,7 @@ function showResult(){
   $("stars").textContent = avg >= 85 ? "★★★" : avg >= 60 ? "★★☆" : "★☆☆";
   $("total").innerHTML = `${total}<small> / ${n * 100}てん</small>`;
   let best = 0; if(done) try{ best = +localStorage.getItem(key) || 0; if(total > best) localStorage.setItem(key, total); }catch(_){}
-  $("best").textContent = `ぴったり ${g.scores.filter(s => s.hit).length}かい・へいきん ${Math.round(avg)}てん` + (!done ? "" : total > best ? "・しんきろく！" : `・さいこう ${best}てん`);
+  $("best").textContent = `ぴったり ${g.scores.filter(s => s.hit).length}かい・へいきん ${Math.round(avg)}てん` + (g.doctors ? `・ドクターイエロー ${g.doctors}かい` : "") + (!done ? "" : total > best ? "・しんきろく！" : `・さいこう ${best}てん`);
   $("again").textContent = done ? "もういちど はしる" : "つづきの えきへ";
   $("list").replaceChildren(...g.scores.map(s => { const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span"); a.textContent = s.name; b.textContent = `${s.where}　${s.pts}てん`; li.append(a, b); return li; }));
   $("result").hidden = false; tones([72, 76, 79, 84, 79, 84, 88], .13, .5);
