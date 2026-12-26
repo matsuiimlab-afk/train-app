@@ -315,8 +315,21 @@ function meetAtPassed(seed){                           // 通過駅のどれか1
   g.mate.delay = 0; let t = 0; for(g.legT = 0; mateFront() < ps.at - .01 && t < 300; t += .25) g.legT = t;
   g.legT = 0; g.mate.delay = mine - (t + MATE_STOP / 2);
 }
+const MATE_AHEAD = 20;                                 // 駅では、自分より少し前に止まる（真横だと運転席から見えない）
+function stepMate(dt){                                 // 自分の速さに合わせて、少し前に出たり並びかけたりしながら走る
+  const m = g.mate; if(!m || m.pass || g.passed.length) return;
+  if(!m.go){ if(g.notch <= 0 && g.v < .1 && g.legT < 4) return; m.go = true; }   // 自分がレバーを入れるか、4秒たったら発車
+  m.t += dt;
+  const end = g.D + MATE_AHEAD, left = end - m.x, want = 42 + 26 * Math.sin(m.t * .3 + m.wave);   // 自分より何m前にいたいか
+  let v = clamp(g.v + (want - (m.x - g.x)) * .6, m.x > MATE_AHEAD + 20 ? 6 : 1, RULE[level].max * 1.5);
+  v = Math.min(v, Math.sqrt(2 * 1.9 * Math.max(0, left)) + .05);
+  m.v = Math.max(0, m.v + clamp(v - m.v, -2.6 * dt, 2.3 * dt));
+  m.x = Math.min(end, m.x + m.v * dt); if(m.x >= end) m.v = 0;
+}
+function mateInView(){ const f = mateFront(); return f > g.x + 11 && f - MATE_LEN < g.x + 110; }   // 運転席の窓から見えるか
 function mateFront(){                                  // となりの電車の先頭の位置(m)。同じ駅を出て、次の駅に止まる
   const m = g.mate, t = Math.max(0, g.legT - m.delay);
+  if(!m.pass && !g.passed.length) return m.x;
   if(m.pass) return -150 + 23 * t;                     // 通過する電車は、後ろから一定の速さで来る
   let from = 0, rest = t;                              // 通過駅にも1つずつ止まりながら進む
   for(const at of [...g.passed.map(p => p.at), g.D]){
@@ -419,7 +432,7 @@ function prepareLeg(){
   const side = (PARALLEL[line.name] || []).find(p => p.legs.includes(legNo(g.idx, to)));
   // 通過駅。at: となりの電車の先頭が止まる位置
   g.passed = ((PASSED[line.name] || {})[legNo(g.idx, to)] || []).map(([name, kana, d]) => { const f = d / km[legNo(g.idx, to)]; return { name, kana, at:g.D * (forward(g.idx, to) ? f : 1 - f) + PASS_LEN / 2 }; }).sort((a, b) => a.at - b.at);
-  g.mate = side ? { ...side, delay:side.pass ? 3 + rand(seed + 40) * 12 : -mix(1.5, 6, rand(seed + 40)), v:RULE[level].max * mix(.7, 1, rand(seed + 41)) } : null;   // 少し先に出て、同じくらいの速さで走る（後ろだと見えない）
+  g.mate = side ? { ...side, delay:side.pass ? 3 + rand(seed + 40) * 12 : 0, x:MATE_AHEAD, t:0, go:false, wave:rand(seed + 42) * 6.28, v:g.passed.length ? RULE[level].max * mix(.7, 1, rand(seed + 41)) : 0 } : null;
   if(g.mate && g.passed.length) meetAtPassed(seed);
   chooseEnv();
   // カーブ: 出発してから次のホームの手前まで、右と左を混ぜて並べる。k は曲がり具合(1/半径)、右が正
@@ -508,6 +521,7 @@ function tick(dt){
   if(g.phase === "title" || g.phase === "result") return;
   g.t += dt;
   weatherTick(dt, (view === "cab" ? openAt(g.x + NEAR) : false));
+  if(g.phase === "run" || g.phase === "judge" || g.phase === "back") stepMate(dt);
   if(g.phase === "run") drive(dt);
   else if(g.phase === "back"){
     if(g.t > .9){ g.v = -Math.min(2.5, .4 + (g.x - g.D) * .8); g.x += g.v * dt; if(g.x <= g.D + .05){ g.x = g.D; g.v = 0; arrive(0, true); } }
@@ -553,7 +567,7 @@ function drive(dt){
     else if(level === "easy" && need > .75 && g.notch > -1) say("そろそろ ブレーキ");
     else if(g.passed.some(p => g.x > p.at - PASS_LEN - 25 && g.x < p.at + 8)) say(`${g.passed.find(p => g.x < p.at + 8).name}を つうか！`);
     else if(left < 60 && left > 0) say("みどりの ところに とめよう");
-    else if(left > 60) say(g.mate && Math.abs(mateFront() - MATE_LEN / 2 - g.x) < 60 ? `となりを ${g.mate.name}が はしっているよ` : g.notch > 0 ? "はやく なってきた" : "ちょうしよく はしっています");
+    else if(left > 60) say(g.mate && mateInView() ? `となりを ${g.mate.name}が はしっているよ` : g.notch > 0 ? "はやく なってきた" : "ちょうしよく はしっています");
   }
 }
 
@@ -724,7 +738,9 @@ function drawSide(){
       const a = ps.at - PASS_LEN, b = ps.at + 2; rect(a, b, .2, 1.2, wx("#aeb6bb")); for(let q = a + 4; q < b; q += 9) rect(q, q + .35, 1.2, 8.6, wx("#77838b")); rect(a - .5, b + .5, 8.6, 9, wx("#56616a"));
       for(const q of [a + 12, ps.at - 5]){ rect(q - 3.1, q + 3.1, 6.3, 8.3, "#39434c", .15); rect(q - 3, q + 3, 6.4, 8.2, "#fff", .1); rect(q - 3, q + 3, 6.4, 6.75, g.mate.color); text(ps.name, X(q), Y(7.35), .85 * z, "#1c242b", 5.6 * z, "center", 900); }
     }
-    box(0, Y(.28), CW, .16 * z, "#cfd6da"); train(0); [g.x, line, Y, g.v] = keep; X = X0;
+    box(0, Y(.28), CW, .16 * z, "#cfd6da"); train(0);
+    if(!g.mate.pass && !g.passed.length) for(const S of [0, g.D]) rect(S - PASS_LEN + 5, S + MATE_AHEAD + 7, -.6, 1.15, wx("#aeb6bb"));   // 間にあるホーム
+    [g.x, line, Y, g.v] = keep; X = X0;
   }
   train(open);
   stationFront(0, false); if(!title && there >= 0) stationFront(g.D, true);
@@ -768,12 +784,14 @@ function drawCab(){
   const stops = [[0, g.idx]]; if(playing && there >= 0) stops.push([g.D, there]);
   const hex = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
   // 線路の並び: 並走区間は 自分 / となりの路線(同じ向き) / となりの路線(反対向き) / 自分の路線(反対向き)
-  const mate = playing ? g.mate : null, rails4 = !mate ? [0, TRACK2] : g.passed.length ? [0, 4.2, 11.8, 16] : [0, 4.2, 8.4, 12.6], EXT = !mate ? 0 : g.passed.length ? 11.8 : 8.4, trains = [];
+  const mate = playing ? g.mate : null, cross = mate && !mate.pass && !g.passed.length, trains = [];
+  // cross: 自分ととなりの電車が、同じホームの両側に止まる並び。通過駅のある区間は、となりの2本の線路の間にホーム
+  const rails4 = !mate ? [0, TRACK2] : cross ? [0, 7.6, 11.8, 16] : g.passed.length ? [0, 4.2, 11.8, 16] : [0, 4.2, 8.4, 12.6], EXT = !mate ? 0 : cross || g.passed.length ? 11.8 : 8.4;
   g.rails = rails4;
   // P0: 手前の端 / P1: 奥の端 / toward: こちらへ向かってくる
   const oncoming = (x, color, from) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, P0, P1:P0 + 60, toward:true }); };
   if(playing && rand(g.idx * 5 + g.dir + 2) > .35) oncoming(rails4[rails4.length - 1], line.color, .95);
-  if(mate){ if(rand(g.idx * 5 + g.dir + 9) > .4) oncoming(rails4[2], mate.color, .6); const f1 = mateFront(); trains.push({ x:4.2, color:mate.color, P0:f1 - MATE_LEN, P1:f1, toward:false }); }
+  if(mate){ if(rand(g.idx * 5 + g.dir + 9) > .4) oncoming(rails4[2], mate.color, .6); const f1 = mateFront(); trains.push({ x:rails4[1], color:mate.color, P0:f1 - MATE_LEN, P1:f1, toward:false }); }
 
   const here = openAt(g.x + NEAR), gates = g.portals.filter(p => p.into && p.at > g.x + NEAR && p.at < g.x + FAR).map(p => p.at);
   const anyAir = here || g.portals.some(p => p.at > g.x && p.at < g.x + FAR);
@@ -855,24 +873,24 @@ function drawCab(){
         for(const lx of [a1 + .45, a2 - .45]){ const [px, py] = P(lx, .95, z0), r = Math.max(1.5, (tr.toward ? .17 : .12) * f / (z0 - g.x)); if(tr.toward){ c.fillStyle = "rgba(255,246,200,.28)"; c.beginPath(); c.arc(px, py, r * 2.6, 0, 7); c.fill(); } c.fillStyle = tr.toward ? "#fffbe2" : "#ff4a36"; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }   // ヘッドライト / 赤い尾灯
       }
     } };
-    drawTrains(trains.filter(t => t.x > 10).sort((a, b) => b.x - a.x));
+    drawTrains(trains.filter(t => cross || t.x > 10).sort((a, b) => b.x - a.x));
     if(EXT > 10 && air){                               // となりの線路のホーム（通過駅と、区間の両はしの駅）
-      const ps = g.passed.find(p => s0 + SEG / 2 > p.at - PASS_LEN && s0 + SEG / 2 < p.at + 2) || (st ? { name:line.st[st[1]][0], kana:line.st[st[1]][1], at:st[0] + 1 } : null);
+      const ps = g.passed.find(p => s0 + SEG / 2 > p.at - PASS_LEN && s0 + SEG / 2 < p.at + 2) || stops.map(([S, idx]) => ({ name:line.st[idx][0], kana:line.st[idx][1], at:S + MATE_AHEAD + 5 })).find(p => s0 + SEG / 2 > p.at - PASS_LEN - 20 && s0 + SEG / 2 < p.at + 2) || null;
       if(ps){
-        const a = 5.95, b = 10.05, kk = env.night ? .85 : k;
+        const a = cross ? 1.8 : 5.95, b = a + 4.1, mid = (a + b) / 2, kk = env.night ? .85 : k;
         slab(a, b, 1.1, tone(168, 174, 178, kk)); slab(a + .3, a + .65, 1.11, tone(240, 192, 32, kk)); slab(b - .65, b - .3, 1.11, tone(240, 192, 32, kk));
-        for(let q = 0; q < 2; q++){ const at = s0 + 1 + q * 2, key = i * 7 + q * 3; if(at < n + 1 || rand(key) < .5) continue; const [px, py] = P(7 + rand(key + 1) * 2, 1.1, at); person(px, py, [1, .94, .7][Math.floor(rand(key + 2) * 3)] * 1.62 * f / (at - g.x) / 115, CLOTHES[Math.floor(rand(key + 3) * 5)], HAIR[Math.floor(rand(key + 4) * 3)]); }
+        for(let q = 0; q < 2; q++){ const at = s0 + 1 + q * 2, key = i * 7 + q * 3; if(at < n + 1 || rand(key) < .5) continue; const [px, py] = P(mid - 1 + rand(key + 1) * 2, 1.1, at); person(px, py, [1, .94, .7][Math.floor(rand(key + 2) * 3)] * 1.62 * f / (at - g.x) / 115, CLOTHES[Math.floor(rand(key + 3) * 5)], HAIR[Math.floor(rand(key + 4) * 3)]); }
         wall(a, 0, 1.1, tone(126, 132, 136, kk)); wall(a, .95, 1.1, tone(238, 241, 243, kk));
-        if(s0 > g.x + NEAR){ if(!(s0 - SEG / 2 > ps.at - PASS_LEN)) face(a, b, 0, 1.1, s0, tone(138, 144, 148, kk)); if(i % 2 === 0) face(7.9, 8.15, 1.1, 4.8, s0, tone(120, 130, 136, kk)); }
-        slab(a - .3, b + .3, 4.8, i % 2 ? wx("#8d989f") : wx("#849097")); wall(a - .3, 4.8, 5.1, tone(...hex.map((_, q) => parseInt(mate.color.slice(1 + q * 2, 3 + q * 2), 16)), kk)); slab(7.2, 7.5, 4.77, "#fffbe8");
+        if(s0 > g.x + NEAR){ if(!(s0 - SEG / 2 > ps.at - PASS_LEN - (g.passed.includes(ps) ? 0 : 20))) face(a, b, 0, 1.1, s0, tone(138, 144, 148, kk)); if(i % 2 === 0) face(mid - .12, mid + .12, 1.1, 4.8, s0, tone(120, 130, 136, kk)); }
+        slab(a - .3, b + .3, 4.8, i % 2 ? wx("#8d989f") : wx("#849097")); wall(a - .3, 4.8, 5.1, tone(...hex.map((_, q) => parseInt(mate.color.slice(1 + q * 2, 3 + q * 2), 16)), kk)); slab(mid - .8, mid - .5, 4.77, "#fffbe8");
         for(const at of [ps.at - PASS_LEN + 6, ps.at - 26]) if(at >= s0 && at < s1 && at > g.x + 3){
-          const u = f / (at - g.x), [x, y] = P(7.6, 4.6, at), w = 3.1 * u, h = 1.2 * u;
+          const u = f / (at - g.x), [x, y] = P(mid, 4.6, at), w = 3.1 * u, h = 1.2 * u;
           box(x - w / 2, y, w, h, "#39434c", .1 * u); box(x - w / 2 + .05 * u, y + .05 * u, w - .1 * u, h - .1 * u, "#fff", .07 * u); box(x - w / 2 + .05 * u, y + h - .25 * u, w - .1 * u, .2 * u, mate.color);
           if(u > 5){ text(ps.name, x, y + h * .5, .5 * u, "#1c242b", w * .9, "center", 900); text(ps.kana, x, y + h * .19, .18 * u, "#1c242b", w * .9); }
         }
       }
     }
-    drawTrains(trains.filter(t => t.x <= 10).sort((a, b) => b.x - a.x));
+    if(!cross) drawTrains(trains.filter(t => t.x <= 10).sort((a, b) => b.x - a.x));
     if(!air && s0 > g.x + NEAR && (st ? i % 2 === 0 : true)) face(1.98, 2.2, 0, CEIL, s0, st ? tone(176, 184, 188, k) : tone(96, 102, 106, k));   // 上下線の間の柱
     for(const [S] of stops){                           // 信号: 停車中は赤、発車できるようになると青
       const at = S + 26; if(at < s0 || at >= s1 || at < g.x + 2) continue;

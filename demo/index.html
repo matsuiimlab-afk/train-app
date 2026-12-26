@@ -421,6 +421,7 @@ function loadPage(){
   frameEl.src = url; $("site").href = url;
 }
 function showInfo(smooth){
+  if(!line) return;                                      // 埋め込みで、まだ駅が決まっていない時
   const [jp, , , transfers] = line.st[idx], pills = $("pills");
   pills.replaceChildren(...(transfers.length ? transfers : [["—", ""]]).map(([name, kana]) => {
     const e = document.createElement("span"); e.textContent = name;
