@@ -244,7 +244,8 @@ function carSVG(c){
 const OPEN_AIR = { "有楽町線":["和光市", "新木場"], "丸ノ内線":["四ツ谷", "後楽園", "茗荷谷"],
   "銀座線":["渋谷"], "日比谷線":["中目黒", "南千住", "北千住"], "千代田線":["代々木上原", "綾瀬", "北綾瀬"], "副都心線":["和光市"],
   "東西線":["中野", "西葛西", "葛西", "浦安", "南行徳", "行徳", "妙典", "原木中山", "西船橋"] };
-const underground = () => line.under && !(OPEN_AIR[line.name] || []).includes(line.st[idx][0]);
+const UNDER_STATIONS = { "京葉線":["東京", "八丁堀", "越中島"] };   // JRで地下にある駅
+const underground = () => !line.under ? (UNDER_STATIONS[line.name] || []).includes(line.st[idx][0]) : !(OPEN_AIR[line.name] || []).includes(line.st[idx][0]);
 let drawnUnder;
 // 運転ゲームから渡される夜・天気（単体で開いた時は、いつも昼の晴れ）。地上の駅だけに効く
 let env = { night:false, rain:false, snow:false }, fallTime = 0;
