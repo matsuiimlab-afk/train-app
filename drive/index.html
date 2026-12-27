@@ -241,17 +241,19 @@ const LAND = {
     high:[0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], straight:[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
   },
 };
-// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色, 形]。形が express なら特急の車両
+// となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色, 形]。形が express なら特急の車両。色は「上,下」の2色にもできる
 const span = (a, b) => [...Array(b - a + 1)].map((_, i) => a + i);
+const SHONAN = "#f68b1e,#1f9a4c";                      // 本物の電車がオレンジと緑の帯の路線
+const BODY = { "湘南新宿ライン":SHONAN, "宇都宮線":SHONAN, "高崎線":SHONAN, "東海道線":SHONAN };   // 電車の帯の色が、路線の色と違う路線
 const PARALLEL = {
   "京浜東北線":[{ name:"山手線", color:"#1a8f4b", legs:span(13, 26) },                    // 田端〜品川
-    { pass:[["宇都宮線", "#f68b1e"], ["高崎線", "#f68b1e"], ["湘南新宿ライン", "#e21f26"]], legs:span(0, 8) },   // 大宮〜赤羽
-    { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(9, 12) },                              // 赤羽〜田端
-    { pass:[["東海道線", "#f68b1e"], ["横須賀線", "#1069b4"]], legs:span(27, 34) }],         // 品川〜横浜
+    { pass:[["宇都宮線", SHONAN], ["高崎線", SHONAN], ["湘南新宿ライン", SHONAN]], legs:span(0, 8) },   // 大宮〜赤羽
+    { pass:[["湘南新宿ライン", SHONAN]], legs:span(9, 12) },                              // 赤羽〜田端
+    { pass:[["東海道線", SHONAN], ["横須賀線", "#1069b4"]], legs:span(27, 34) }],         // 品川〜横浜
   "山手線":[{ name:"京浜東北線", color:"#00b2e5", legs:[...span(0, 5), ...span(22, 29)] },
     { pass:[["成田エクスプレス", "#c8102e", "express"], ["横須賀線", "#1069b4"]], legs:[6] },            // 品川〜大崎
-    { pass:[["埼京線", "#00ac9a"], ["湘南新宿ライン", "#e21f26"], ["成田エクスプレス", "#c8102e", "express"]], legs:span(7, 17) },   // 大崎〜池袋
-    { pass:[["湘南新宿ライン", "#e21f26"]], legs:span(18, 21) }],                            // 池袋〜田端
+    { pass:[["埼京線", "#00ac9a"], ["湘南新宿ライン", SHONAN], ["成田エクスプレス", "#c8102e", "express"]], legs:span(7, 17) },   // 大崎〜池袋
+    { pass:[["湘南新宿ライン", SHONAN]], legs:span(18, 21) }],                            // 池袋〜田端
   "中央線":[{ name:"総武線", color:"#ffd400", legs:span(2, 10) }],                          // 御茶ノ水〜三鷹
 };
 // 通過する駅: 区間番号 → [駅名, ふりがな, 駅番号の小さい側からの距離(km)]。となりの各駅停車だけが止まる
@@ -284,7 +286,7 @@ function nextIdx(){ return neighbor(g.idx, g.dir); }
 const legNo = (a, b) => Math.abs(a - b) === 1 ? Math.min(a, b) : Math.max(a, b);
 const forward = (a, b) => legNo(a, b) === a;          // a→b が駅番号の増える向きか
 function setLine(i){
-  line = LINES[i];
+  line = LINES[i]; line.body = BODY[line.name] || line.color;
   const [r, gg, b] = [1, 3, 5].map(k => parseInt(line.color.slice(k, k + 2), 16));
   line.ink = (r * 299 + gg * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
   document.documentElement.style.setProperty("--line", line.color);
@@ -729,7 +731,7 @@ function people(s, idx, front){                        // front: 電車の先頭
 
 function train(open){
   const bob = Math.abs(g.v) > .5 ? Math.sin((g.past + g.x) * .9) * .03 : 0, Y0 = Y; Y = h => Y0(h + bob);
-  const top = 5.9, bot = .85;
+  const top = 5.9, bot = .85, [c1, c2] = line.body.split(",");
   for(let k = CARS - 1; k >= 0; k--){
     const r = g.x - k * CAR, l = r - CAR;
     if(X(r) < -z || X(l) > CW + z) continue;
@@ -742,7 +744,7 @@ function train(open){
     if(tail){ c.moveTo(X(L), Y(bot)); c.lineTo(X(L), Y(3)); c.quadraticCurveTo(X(L + .3), Y(top), X(L + 1.6), Y(top)); } else { c.moveTo(X(L), Y(bot)); c.lineTo(X(L), Y(top)); }
     if(nose){ c.lineTo(X(R - 1.6), Y(top)); c.quadraticCurveTo(X(R - .3), Y(top), X(R), Y(3)); c.lineTo(X(R), Y(bot)); } else { c.lineTo(X(R), Y(top)); c.lineTo(X(R), Y(bot)); }
     c.closePath(); c.save(); c.fillStyle = s; c.fill(); c.clip();
-    rect(l, r, 5.15, 5.5, line.color); rect(l, r, 1.55, 2.1, line.color);
+    rect(l, r, 5.15, 5.5, c1); rect(l, r, 1.55, 2.1, c1); if(c2){ rect(l, r, 5.15, 5.32, c2); rect(l, r, 1.55, 1.83, c2); }
     if(nose){ c.fillStyle = "#26343f"; c.beginPath(); c.moveTo(X(r), Y(3.1)); c.lineTo(X(r - 1.5), Y(3.1)); c.lineTo(X(r - 1.5), Y(5)); c.lineTo(X(r), Y(5)); c.fill(); rect(r - .5, r, 2.35, 2.8, "#fff4b8", .15); }
     if(tail){ rect(l, l + 1.3, 3.1, 5, "#26343f"); rect(l, l + .45, 2.35, 2.8, "#e2402f", .15); }
     c.restore();
@@ -776,7 +778,7 @@ function drawSide(){
     const Y1 = Y; Y = h => Y1(h + (g.mate ? 2 : 1.1)); box(0, Y(.25), CW, 2.2 * z, openAt(g.x) ? wx("#7f776c", "ground") : "#262d33"); box(0, Y(.28), CW, .16 * z, "#cfd6da"); doctorSide(doctorNose()); Y = Y1;
   }
   if(g.mate && !title){                                // となりの電車は、1本奥の線路に
-    const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, color:g.mate.pass ? g.mate.pass[passFronts().indexOf(mateFront())][1] : g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
+    const keep = [g.x, line, Y, g.v]; g.x = mateFront(); line = { ...line, body:g.mate.pass ? g.mate.pass[passFronts().indexOf(mateFront())][1] : g.mate.color }; const X0 = X, own = keep[0]; X = m => CW * cam.fx + (m - own) * z; Y = h => keep[2](h + 1.1);
     box(0, Y(.25), CW, 1.2 * z, wx("#7f776c", "ground")); for(const ps of g.passed) if(X(ps.at + 2) > 0 && X(ps.at - PASS_LEN) < CW){
       const a = ps.at - PASS_LEN, b = ps.at + 2; rect(a, b, .2, 1.2, wx("#aeb6bb")); for(let q = a + 4; q < b; q += 9) rect(q, q + .35, 1.2, 8.6, wx("#77838b")); rect(a - .5, b + .5, 8.6, 9, wx("#56616a"));
       for(const q of [a + 12, ps.at - 5]){ rect(q - 3.1, q + 3.1, 6.3, 8.3, "#39434c", .15); rect(q - 3, q + 3, 6.4, 8.2, "#fff", .1); rect(q - 3, q + 3, 6.4, 6.75, g.mate.color); text(ps.name, X(q), Y(7.35), .85 * z, "#1c242b", 5.6 * z, "center", 900); }
@@ -836,8 +838,8 @@ function drawCab(){
   const oncoming = (x, color, from, style) => { const P0 = g.D * from - g.legT * 15; trains.push({ x, color, style, P0, P1:P0 + (style ? 100 : 60), toward:true }); };
   // ドクターイエローが来る区間では、その線路のほかの電車を消しておく
   const dn = playing ? doctorNose() : null, dTrack = rails4.length > 2 ? rails4[2] : TRACK2;
-  if(playing && rand(g.idx * 5 + g.dir + 2) > (mate ? .15 : .35)) oncoming(rails4[rails4.length - 1], line.color, .95);
-  if(playing && mate && rand(g.idx * 5 + g.dir + 6) > .5) oncoming(rails4[3], line.color, 1.9);
+  if(playing && rand(g.idx * 5 + g.dir + 2) > (mate ? .15 : .35)) oncoming(rails4[rails4.length - 1], line.body, .95);
+  if(playing && mate && rand(g.idx * 5 + g.dir + 6) > .5) oncoming(rails4[3], line.body, 1.9);
   if(mate){
     const hue = k => mate.pass ? mate.pass[k % mate.pass.length][1] : mate.color, shape = k => mate.pass ? mate.pass[k % mate.pass.length][2] : undefined, at = (f, color, len, style) => trains.push({ x:rails4[1], color, style, P0:f - len, P1:f, toward:false });
     if(rand(g.idx * 5 + g.dir + 9) > .2) oncoming(rails4[2], hue(1), .6, shape(1)); if(rand(g.idx * 5 + g.dir + 11) > .4) oncoming(rails4[2], hue(0), 1.5, shape(0));
@@ -908,11 +910,11 @@ function drawCab(){
       if(lampOn){ quad([P(WALL_L + .03, 3.9, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, Math.max(n, s0 + 1)), P(WALL_L + .03, 4.15, s0 + 2.4), P(WALL_L + .03, 3.9, s0 + 2.4)], "#fff3c4"); }
     }
     const drawTrains = list => { for(const tr of list) if(s1 > tr.P0 && s0 < tr.P1 && (air || tr.x < WALL_R)){   // 電車の横っ腹 → 手前を向いた顔
-      const a = Math.max(n, tr.P0), b = Math.min(s1, tr.P1), x = tr.x - 1.4, rgb = [1, 3, 5].map(q => parseInt(tr.color.slice(q, q + 2), 16)), q = Math.max(k, .5);
+      const a = Math.max(n, tr.P0), b = Math.min(s1, tr.P1), x = tr.x - 1.4, [rgb, rgb2] = tr.color.split(",").map(h => [1, 3, 5].map(q => parseInt(h.slice(q, q + 2), 16))), q = Math.max(k, .5);
       if(tr.style){ express(tr, a, b, s0, s1, q, rgb, { P, quad, tone, f }); continue; }
       if(b > a){
         const side = (h1, h2, col, e1 = a, e2 = b) => quad([P(x, h1, e1), P(x, h2, e1), P(x, h2, e2), P(x, h1, e2)], col);
-        side(.7, 3.8, tone(214, 220, 225, q)); side(1.1, 1.45, tone(...rgb, q)); side(3.5, 3.65, tone(...rgb, q));
+        side(.7, 3.8, tone(214, 220, 225, q)); side(1.1, 1.45, tone(...rgb, q)); side(3.5, 3.65, tone(...rgb, q)); if(rgb2){ side(.95, 1.25, tone(...rgb2, q)); side(3.42, 3.5, tone(...rgb2, q)); }
         // 窓とドアは電車にくっついて動くように、電車の端から測った位置で描く
         for(let w = Math.floor((a - tr.P0) / 2.5); w * 2.5 < b - tr.P0; w++){
           const e1 = Math.max(a, tr.P0 + w * 2.5 + .25), e2 = Math.min(b, tr.P0 + w * 2.5 + 2.25); if(e2 <= e1) continue;
@@ -922,7 +924,7 @@ function drawCab(){
       }
       if(tr.P0 >= s0 && tr.P0 < s1 && tr.P0 > g.x + 1.5){
         const a1 = tr.x - 1.4, a2 = tr.x + 1.4, z0 = tr.P0, w = Math.max(k, .55);
-        face(a1, a2, .6, 3.85, z0, tone(226, 231, 235, w), .3); face(a1 + .2, a2 - .2, 2, 3.45, z0, "#1c2830", .2); face(a1, a2, 1.2, 1.5, z0, tone(...rgb, w));
+        face(a1, a2, .6, 3.85, z0, tone(226, 231, 235, w), .3); face(a1 + .2, a2 - .2, 2, 3.45, z0, "#1c2830", .2); face(a1, a2, 1.2, 1.5, z0, tone(...rgb, w)); if(rgb2) face(a1, a2, 1.05, 1.3, z0, tone(...rgb2, w));
         for(const lx of [a1 + .45, a2 - .45]){ const [px, py] = P(lx, .95, z0), r = Math.max(1.5, (tr.toward ? .17 : .12) * f / (z0 - g.x)); if(tr.toward){ c.fillStyle = "rgba(255,246,200,.28)"; c.beginPath(); c.arc(px, py, r * 2.6, 0, 7); c.fill(); } c.fillStyle = tr.toward ? "#fffbe2" : "#ff4a36"; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill(); }   // ヘッドライト / 赤い尾灯
       }
     } };

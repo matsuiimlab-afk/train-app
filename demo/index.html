@@ -212,6 +212,8 @@ function doorSVG(x, n){
   </g>`;
 }
 
+// 電車の帯の色が、路線の色と違う路線（本物の電車はオレンジと緑）
+const SHONAN = ["#f68b1e", "#1f9a4c"], BODY = { "湘南新宿ライン":SHONAN, "宇都宮線":SHONAN, "高崎線":SHONAN, "東海道線":SHONAN };
 function carSVG(c){
   const cx = CENTER + c * CAR, L = cx - CAR / 2 + 5, R = cx + CAR / 2 - 5;
   const first = c === CARS[0], last = c === CARS[CARS.length - 1];
@@ -220,8 +222,9 @@ function carSVG(c){
   // 先頭と最後尾は斜めの顔にする
   s += `<path d="${first ? `M${L} 455V330L${L + 46} 226Q${L + 52} 215 ${L + 66} 215` : `M${L} 455V223q0-8 8-8`}
         ${last ? `H${R - 66}Q${R - 52} 215 ${R - 46} 226L${R} 330V455Z` : `H${R - 8}q8 0 8 8V455Z`}" fill="url(#steel)" stroke="#8a949e" stroke-width="2"/>`;
-  s += `<rect x="${L + (first ? 54 : 0)}" y="232" width="${R - L - (first ? 54 : 0) - (last ? 54 : 0)}" height="14" class="lc"/>`;
-  s += `<rect x="${L}" y="386" width="${R - L}" height="26" class="lc"/>`;
+  s += `<rect x="${L + (first ? 54 : 0)}" y="232" width="${R - L - (first ? 54 : 0) - (last ? 54 : 0)}" height="14" class="b1"/>`;
+  s += `<rect x="${L}" y="386" width="${R - L}" height="26" class="b1"/>`;
+  s += `<rect x="${L + (first ? 54 : 0)}" y="239" width="${R - L - (first ? 54 : 0) - (last ? 54 : 0)}" height="7" class="b2"/><rect x="${L}" y="399" width="${R - L}" height="13" class="b2"/>`;
   for(let i = 0; i < 4; i++){
     const x = cx + (i - 1.5) * PITCH;
     if(i < 3){
@@ -311,6 +314,8 @@ function drawScene(){
   $("front").innerHTML = f + leaves + posts;
   $("train").innerHTML = CARS.map(carSVG).join("");
   document.querySelectorAll(".lc").forEach(e => e.setAttribute("fill", line.color));
+  const [b1, b2 = b1] = BODY[line.name] || [line.color];   // 電車の帯（上, 下）
+  document.querySelectorAll(".b1").forEach(e => e.setAttribute("fill", b1)); document.querySelectorAll(".b2").forEach(e => e.setAttribute("fill", b2));
   parts = { tl:all("tl"), tr:all("tr"), hl:all("hl"), hr:all("hr"), lamp:all("lamp") };
   showLights(); makeCrowd(); drawFall();
 }
