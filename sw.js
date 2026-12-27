@@ -1,4 +1,4 @@
-const CACHE = "multiline-sign-v12";
+const CACHE = "multiline-sign-v13";
 const ASSETS = [
   "./",
   "./index.html",
