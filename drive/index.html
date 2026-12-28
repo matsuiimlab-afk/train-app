@@ -87,7 +87,7 @@
 <body>
   <div class="top">
     <div id="next"></div>
-    <button id="look" type="button" hidden>ながめ</button>
+    <button id="look" type="button">ながめ</button>
     <button id="mute" type="button" aria-pressed="false">🔊</button>
     <button id="quit" type="button">やめる</button>
     <div id="times"><span id="score"></span><span id="when"><span>いま <b id="now"></b></span><span><span id="whenName"></span> <b id="due"></b></span></span></div>
@@ -123,7 +123,7 @@
           <option value="auto">🎲 おまかせ</option>
         </select></label>
       </div>
-      <div class="levels" id="views" role="group" aria-label="ながめ" hidden>
+      <div class="levels" id="views" role="group" aria-label="ながめ">
         <button type="button" data-view="side" aria-pressed="true">よこから<small>電車を見ながら</small></button>
         <button type="button" data-view="cab" aria-pressed="false">うんてんせき<small>運転士の目線で</small></button>
       </div>
@@ -206,8 +206,26 @@ const REAL_KM = {
     2,1,.8,1.2,2.1,2.4,1.6,3,1.9,2.5,3.6],                // 横浜から先は根岸線
   "中央線":[1.3,1.3,4,3.7,4.4,1.4,1.2,1.4,1.9,1.9,1.6,1.6,1.7,1.7,2.3,1.4,1.7,3,3.3,2.3,4.3,2.4,3.3],
   "丸ノ内線":[1.5,1.2,.9,1,1.1,1.1,.8,.3,.7,.9,1,1.3,.9,.7,1,1.1,.6,.9,.8,.8,.8,1.8,1.2,1.8],
+  "総武線（各駅停車）":[1.6,1.9,1.9,1.4,1.2,1.4,1.9,1.1,1.4,.7,1,.7,1.3,.8,1.5,.9,.8,.9,1.1,.8,1.5,1.5,1.9,1.8,2.8,2.6,2,1.6,1.6,2.6,1.8,1.7,2.9,2,1.6,2.7,1.9,1.4],
+  "埼京線":[3.6,1.6,3.4,4.8,1.8,1.7,2,1.5,1.6,2.4,1.3,1.4,2.4,1.2,1.7,1.6,1.1,1.8,3.7,2.6,1.4,4.7,3.7],      // 大宮から先は川越線
+  "常磐線（快速）":[4.9,1.9,3.6,2.2,1.2,2.2,1.8,10.5,11.2,4.4,2.7,3.4],
+  "常磐線（各駅停車）":[2.2,1.9,3.9,2.1,1.3,1.6,1.3,2.5,2.4,2.3,2.1,2.7,3.4],
+  "武蔵野線":[1.7,2.2,3.5,5.6,2.7,4,3.1,5,2,1.9,3.7,3.8,4.3,2.8,1.9,1.6,1.5,2.1,2,2.1,4.1,2.4,1.9,3,2.9,5.4],
+  "南武線":[1.7,.9,1.5,1.2,1.3,.9,1.7,1.3,2.2,1.2,1,1.3,1.1,2.2,1.3,1.6,1.7,1.4,2.4,.9,1.2,1.6,1.4,1.3,1.2],
+  "横浜線":[2.2,2.6,1.3,1.7,3.1,2.6,2.4,2,2.3,2.7,2.8,2.7,.8,1.8,2.8,1.9,2.9,1.4,2.6],
+  "東海道線":[1.9,4.9,11.4,10.6,12.1,5.6,4.6,3.7,3.8,5.2,4,5.3,4.6,3.1,3.1,2.1,4.4,5.4,3.3,5.5],
+  "横須賀・総武快速線":[4.6,3.4,2.1,3.4,2,3.9,2.2,2.3,5.6,4.2,4.9,3,12.2,2.7,6.4,3.6,4.9,1.9,1.2,1.1,2.5,5.2,5.4,7.8,3.5,9.2,3.3],
+  "宇都宮線":[3.6,4.8,5,11,4.5,1.6,3,2.1,3.8,4.3,2.4,3,2.7,5.6,7.5,4.7,3.9,7.3,7.5,2.6,4.7,6.4,7.7,6.2,5.5,5.9,4.5,3.9,6.3,4.8,5.2,6,5.5],
+  "高崎線":[3.6,4.8,5,11,4.5,1.6,4,4.2,1.7,1.9,4.6,3.6,4.3,3,2.3,4.8,6.6,4.8,4.3,5.6,4,4.5,6.1,4.4],
+  "湘南新宿ライン":[3.9,2.2,2.3,5.6,4.2,4.9,3,12.2,2.7,6.4,5.6,3.6,1.6,3.4,4.8,5.5,11,6.1],
+  "相鉄・JR直通線":[16.6,6.4,5.6,3.6,1.6,3.4],
+  "青梅線":[1.9,.8,.9,1.4,1.9,1.7,1,2.1,2.4,1.8,1.3,1.3,2.1,.8,1,1.2,.9,1.4,1.3,2.8,1.6,2.2,1.4,2],
+  "五日市線":[1.1,2.4,2.2,1.5,1.3,2.6],
+  "川越線・八高線":[2.6,2.2,2.9,3.2,3.6,5.5,5.1,4.8,3,2.8,4.8,2,3.1],
+  "相模線":[1.3,2.1,1.7,2.1,1.4,1.4,1.6,2.6,1.7,3,1.7,2.9,1.3,2.1,1.5,2.9,2],
+  "鶴見線":[.9,.6,.9,.6,.5,.6,1.6,.7,.6],
 };
-const KM_SCALE = 1 / 3, MIN_LEG = 200;
+const KM_SCALE = 1 / 3, MIN_LEG = 200, MAX_LEG = 1500;   // 快速などの長い区間は、走るだけの時間が長くなりすぎないように MAX_LEG で止める
 // 地下鉄の地上区間（おおよそ）。stations: 地上にある駅 / legs: 駅番号の小さい側の駅番号 → その区間で地上を走る割合 [始め, 終わり]
 // （御茶ノ水の神田川の橋は本当は駅のすぐ手前だが、縮めるとホームに重なるので少し手前に置いている）
 const OPEN_AIR = {
@@ -220,8 +238,10 @@ const OPEN_AIR = {
   "副都心線":{ stations:["和光市"], legs:{ 0:[[0, .65]] } },   // 半蔵門線・南北線は全線地下
   "丸ノ内線":{ stations:["四ツ谷", "後楽園", "茗荷谷"], legs:{ 10:[[.88, 1]], 11:[[0, .12]], 18:[[.42, .6]], 20:[[.75, 1]], 21:[[0, 1]], 22:[[0, .05]] } },
 };
+const span = (a, b) => [...Array(b - a + 1)].map((_, i) => a + i);   // a から b までの番号
 // 地上を走る区間の特徴（おおよそ。区間番号は OPEN_AIR と同じ数え方）
 // tunnels: トンネル / rivers: 川を渡る鉄橋 / high: 高架で街を見下ろす区間 / sea: 右手（逆向きなら左手）に海が見える区間 / under: 地下の駅 / straight: ほぼまっすぐな区間
+// seaL: 海が左手（逆向きなら右手）に見える区間 / green: 畑や木の多い区間 / mount: 山の中の区間
 const LAND = {
   "京葉線":{ under:["東京", "八丁堀", "越中島"],
     tunnels:{ 0:[[0, 1]], 1:[[0, 1]], 2:[[0, .83]] },
@@ -240,9 +260,47 @@ const LAND = {
     rivers:{ 18:[[.52, .68]] },                        // 立川〜日野の多摩川
     high:[0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17], straight:[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
   },
+  "総武線（各駅停車）":{ tunnels:{ 12:[[.48, .8]] },      // 御所トンネル
+    rivers:{ 19:[[.33, .62]], 23:[[.18, .66]], 24:[[.5, .58]], 25:[[.42, .6]] },   // 隅田川、荒川・中川、新中川、江戸川
+    high:[0, 1, 2, 3, 4, 5, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], straight:[0, 1, 2, 3, 4, 5, 21, 22, 23, 24, 25] },
+  "埼京線":{ under:["大宮"], tunnels:{ 7:[[.35, .72]], 17:[[.6, 1]], 18:[[0, .22]] },   // 赤羽台トンネル、大宮の地下ホーム
+    rivers:{ 9:[[.15, .48]], 21:[[.3, .55]], 22:[[.2, .25]] },                 // 荒川、荒川、新河岸川
+    high:[7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], straight:[10, 11, 12, 13, 14, 15, 16], green:[20, 21, 22] },
+  "常磐線（快速）":{ rivers:{ 6:[[.3, .42]], 7:[[.08, .15], [.5, .54], [.78, .84]], 11:[[.4, .72]] },   // 隅田川、荒川・中川・江戸川、利根川
+    high:[0, 1, 2, 4, 5, 6, 7], green:[10, 11] },
+  "常磐線（各駅停車）":{ rivers:{ 1:[[.35, .5]], 2:[[.4, .56]], 12:[[.4, .72]] }, high:[0, 1, 2], green:[11, 12] },
+  "武蔵野線":{                                          // 府中・小平・東村山などの長いトンネルと、荒川・中川・江戸川
+    tunnels:{ 0:[[.2, .72]], 2:[[.16, .9]], 3:[[.06, .84]], 4:[[.35, .5]], 5:[[.3, .55]], 9:[[.32, .42], [.5, .62]], 20:[[.55, .9]] },
+    rivers:{ 7:[[.3, .58]], 14:[[.5, .66]], 18:[[.3, .58]] },
+    high:[6, 7, 8, 12, 13, 14, 15, 16, 17, 18, 19, 22, 24, 25], straight:[12, 13, 14, 15, 16, 17] },
+  "南武線":{ rivers:{ 18:[[.2, .5]] }, high:[5, 6, 7, 8, 15, 16, 17, 18] },    // 多摩川
+  "横浜線":{ tunnels:{ 4:[[.2, .28]], 16:[[.2, .42]] },                         // 城山トンネル、相原トンネル
+    rivers:{ 3:[[.4, .48]], 10:[[.13, .19]] }, high:[2, 3], straight:[11, 12, 13, 14] },   // 鳥山川、境川
+  "東海道線":{                                          // 清水谷戸トンネル、早川から先は海ぞいの山
+    tunnels:{ 4:[[.6, .66]], 16:[[.35, .42], [.6, .68]], 17:[[.25, .35], [.55, .72]], 18:[[.2, .5]], 19:[[.18, .4], [.5, .74]] },
+    rivers:{ 2:[[.8, .88]], 3:[[.35, .39]], 9:[[.5, .68]], 14:[[.13, .3]], 17:[[.09, .16]] },   // 多摩川、鶴見川、相模川、酒匂川、白糸川
+    high:[0, 1], seaL:[12, 15, 16, 17, 19], mount:[16, 17, 18, 19], straight:[7, 8] },
+  "横須賀・総武快速線":{ under:["新橋", "東京", "新日本橋", "馬喰町"],
+    tunnels:{ 1:[[.25, .85]], 2:[[.14, .24], [.36, .5], [.62, .74]], 3:[[.1, .17], [.3, .42]], 5:[[.35, .43], [.5, .56]], 6:[[.4, .5]], 10:[[.1, .18]],
+      16:[[.2, 1]], 17:[[0, 1]], 18:[[0, 1]], 19:[[0, 1]], 20:[[0, .78]] },   // 横須賀、田浦、沼間、名越、扇ヶ谷、品濃、品川〜錦糸町の地下
+    rivers:{ 12:[[.55, .6]], 14:[[.15, .24]], 21:[[.68, .86]], 22:[[.26, .31], [.7, .79]] },   // 鶴見川、多摩川、荒川・中川、新中川、江戸川
+    high:[14, 21, 22, 23], mount:[1, 2, 3, 5, 6], straight:[21, 22] },
+  "宇都宮線":{ rivers:{ 3:[[.12, .2]], 14:[[.15, .3]], 24:[[.35, .56]], 30:[[.15, .26]] },   // 荒川、利根川、鬼怒川、箒川
+    high:[0], green:[9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 27, 28, 29, 30, 31, 32], straight:span(7, 21) },
+  "高崎線":{ rivers:{ 3:[[.12, .2]], 14:[[.3, .36]], 21:[[.52, .7]], 22:[[.45, .62]] },      // 荒川、元荒川、神流川、烏川
+    high:[0], green:[12, 13, 14, 16, 17, 18, 19, 20, 21, 22], straight:span(6, 20) },
+  "湘南新宿ライン":{ tunnels:{ 0:[[.35, .43], [.5, .56]], 1:[[.4, .5]], 5:[[.1, .18]] },        // 名越、扇ヶ谷、品濃
+    rivers:{ 7:[[.55, .6]], 9:[[.15, .24]], 16:[[.12, .2]] }, high:[9], mount:[0, 1] },       // 鶴見川、多摩川、荒川
+  "相鉄・JR直通線":{ under:["羽沢横浜国大"], tunnels:{ 0:[[0, .06], [.12, .42]] }, rivers:{ 0:[[.56, .61]], 1:[[.15, .24]] }, high:[1] },   // 鶴見川、多摩川
+  "青梅線":{ tunnels:{ 13:[[.4, .62]], 19:[[.2, .3], [.5, .6]], 20:[[.5, .62]], 21:[[.3, .42], [.6, .72]], 23:[[.18, .8]] },   // 日向和田、横尾、尾崎、八雲、清見岳、将門、氷川
+    rivers:{ 16:[[.45, .62]], 20:[[.22, .36]] },       // 奥沢橋梁、大丹波橋梁
+    green:[9, 10, 11], mount:span(12, 23), straight:[0, 1, 2, 3] },
+  "五日市線":{ rivers:{ 1:[[.25, .5]] }, green:[2, 3, 4], mount:[5] },          // 多摩川
+  "川越線・八高線":{ rivers:{ 1:[[.42, .64]], 6:[[.14, .22]], 10:[[.35, .56]], 12:[[.44, .56]] }, green:[1, 2, 3, 4, 5, 6, 7] },   // 入間川、入間川、多摩川、浅川
+  "相模線":{ rivers:{ 3:[[.55, .62]] }, green:[2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13] },   // 目久尻川
+  "鶴見線":{ rivers:{ 1:[[.42, .58]], 5:[[.44, .56]] }, high:[0, 1] },          // 鶴見川、境運河
 };
 // となりを並んで走る路線。legs: 並走する区間番号 / pass: 途中の駅を通過して追い抜いていく電車 [名前, 色, 形]。形が express なら特急の車両。色は「上,下」の2色にもできる
-const span = (a, b) => [...Array(b - a + 1)].map((_, i) => a + i);
 const SHONAN = "#f68b1e,#1f9a4c";                      // 本物の電車がオレンジと緑の帯の路線
 const BODY = { "湘南新宿ライン":SHONAN, "宇都宮線":SHONAN, "高崎線":SHONAN, "東海道線":SHONAN };   // 電車の帯の色が、路線の色と違う路線
 const PARALLEL = {
@@ -293,7 +351,6 @@ function setLine(i){
   document.documentElement.style.setProperty("--on-line", line.ink);
   $("from").replaceChildren(...line.st.map((s, k) => new Option(s[0], k)));
   g.idx = 0; g.dir = 1;
-  $("views").hidden = $("look").hidden = !hasCab();
 }
 
 // ===== 時刻表（点数には入れない） =====
@@ -374,7 +431,7 @@ const doctorNose = () => g.doctor && g.doctor.t0 !== null ? g.doctor.from - DOCT
 function doctorTick(){
   const d = g.doctor; if(!d) return;
   if(d.t0 === null){ if(g.x > g.D * d.at && g.v > 3){ d.t0 = g.legT; d.from = g.x + 235; } return; }
-  if(!d.seen && doctorNose() - g.x < (view === "cab" && hasCab() ? 130 : 45)){
+  if(!d.seen && doctorNose() - g.x < (view === "cab" ? 130 : 45)){
     d.seen = true; g.doctors++; shout("ドクターイエロー！！", "", 2.6, true); tones([79, 84, 88, 91, 88, 91, 96], .09, .35, .16);
   }
 }
@@ -440,7 +497,13 @@ function inRange(legs, s){                             // 今の区間の s(m) �
 }
 function seaSide(s){                                   // 海が見える側: 1=右 / -1=左 / 0=なし
   const L = LAND[line.name], to = nextIdx();
-  return L && L.sea && to >= 0 && L.sea.includes(legNo(g.idx, to)) ? (forward(g.idx, to) ? 1 : -1) : 0;
+  if(!L || to < 0) return 0;
+  const n = legNo(g.idx, to), side = (L.sea || []).includes(n) ? 1 : (L.seaL || []).includes(n) ? -1 : 0;
+  return forward(g.idx, to) ? side : -side;
+}
+function wildAt(){                                     // 街の外の景色: 2=山の中 / 1=畑や木が多い / 0=街
+  const L = LAND[line.name], to = nextIdx(), n = L && to >= 0 ? legNo(g.idx, to) : -1;
+  return n < 0 ? 0 : (L.mount || []).includes(n) ? 2 : (L.green || []).includes(n) ? 1 : 0;
 }
 function landAt(s){                                    // 地形: 川の上 / 高架 / ふつう
   const L = LAND[line.name], to = nextIdx(); if(!L || to < 0) return "";
@@ -462,7 +525,7 @@ function prepareLeg(){
   if(nextIdx() < 0) g.dir = -g.dir;                    // 終点で折り返す
   const seed = g.idx * 7 + g.dir + line.name.length * 13;
   const to = nextIdx(), km = REAL_KM[line.name];
-  g.D = km ? Math.round(Math.max(MIN_LEG, km[legNo(g.idx, to)] * 1000 * KM_SCALE) / 10) * 10 : Math.round(mix(240, 600, rand(legNo(g.idx, to) * 7 + line.name.length * 13)) / 10) * 10;
+  g.D = Math.round(clamp(km[legNo(g.idx, to)] * 1000 * KM_SCALE, MIN_LEG, MAX_LEG) / 10) * 10;
   g.portals = findPortals();
   planDoctor();
   const side = (PARALLEL[line.name] || []).find(p => p.legs.includes(legNo(g.idx, to)));
@@ -546,7 +609,7 @@ const tell = m => stopFrame.contentWindow.postMessage(m, "*");
 function openStop(){
   if(!stopReady) return false;
   enter("station"); setNotch(-3);
-  tell({ type:"station", line:line.name, idx:g.idx, dir:g.dir, last:g.last, env, departAt:g.dep, flip:view === "cab" && hasCab() ? 1 : -1, muted });   // 電車の向きを運転画面とそろえる
+  tell({ type:"station", line:line.name, idx:g.idx, dir:g.dir, last:g.last, env, departAt:g.dep, flip:view === "cab" ? 1 : -1, muted });   // 電車の向きを運転画面とそろえる
   stopFrame.classList.add("on"); stopFrame.setAttribute("aria-hidden", "false");
   return true;
 }
@@ -804,12 +867,10 @@ function drawSide(){
 
 // ===== 運転席からの景色（東京メトロ全線・山手線・中央線・京葉線・京浜東北線） =====
 // 線路に沿った位置 s(m)・左右 x(m, 右が正)・高さ h(m) を、遠近法で画面に写す。遠い区画から順に塗り重ねる
-const CAB_LINES = ["山手線", "中央線", "京葉線", "京浜東北線"],                 // 東京メトロは全路線
-  SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
+const SEG = 4, FAR = 240, NEAR = 1.1, EYE = 2.5;
 const PLAT = 75, PLAT_END = 10;                        // ホーム: 停止位置の75m手前から10m先まで
 const WALL_L = -2.6, WALL_R = 6.4, CEIL = 5.2, EDGE = -1.6, BACK = -7, TRACK2 = 4.2;
 let view = "side";
-const hasCab = () => line.op === "東京メトロ" || CAB_LINES.includes(line.name);
 function curveAt(s){                                   // その場所の曲がり具合。入口と出口はなめらかに
   for(const b of g.bends) if(s > b.from && s < b.to) return b.k * Math.min(1, Math.sin(Math.PI * (s - b.from) / (b.to - b.from)) * 1.8);
   return 0;
@@ -855,7 +916,12 @@ function drawCab(){
     const sky = c.createLinearGradient(0, 0, 0, cy), [k0, k1] = skyOf(); sky.addColorStop(0, k0); sky.addColorStop(1, k1);
     c.fillStyle = sky; c.fillRect(-CW, -CH, CW * 3, cy + CH); stars(CW, cy * .8);
     const turn = (g.past + g.x) * .02 + lat[40] * 1.2;   // カーブに合わせて遠景も横へ動く
-    for(let i = -3; i < 34; i++){ const w = CW / 15, x = ((i * w - turn * 3) % (w * 34) + w * 37) % (w * 34) - w * 8, h = CH * (.025 + rand(i + 50) * .07); box(x, cy - h, w * .86, h + 2, wx(["#a9c0cf", "#b9ccd8", "#9fb7c6"][(i + 3) % 3])); if(env.night) for(let q = 0; q < 3; q++) if(rand(i * 5 + q) > .4) box(x + w * (.12 + q * .26), cy - h * (.3 + rand(i + q) * .5), w * .1, 2, "#ffd879"); }
+    const wild = wildAt();
+    if(wild) for(const [far, col] of wild === 2 ? [[1, "#8fb0a4"], [0, "#6f9a78"]] : [[1, "#a9c3c4"]]) for(let i = -3; i < 16; i++){   // 山なみ
+      const w = CW / 5, x = ((i * w - turn * (far ? 1.5 : 3)) % (w * 16) + w * 19) % (w * 16) - w * 3, h = CH * (wild === 2 ? .1 + rand(i + 60 + far * 20) * .12 + far * .05 : .03 + rand(i + 60) * .05);
+      c.fillStyle = wx(col, env.snow ? "ground" : ""); c.beginPath(); c.moveTo(x - w * .8, cy + 2); c.quadraticCurveTo(x, cy - h * 2, x + w * .8, cy + 2); c.fill();
+    }
+    else for(let i = -3; i < 34; i++){ const w = CW / 15, x = ((i * w - turn * 3) % (w * 34) + w * 37) % (w * 34) - w * 8, h = CH * (.025 + rand(i + 50) * .07); box(x, cy - h, w * .86, h + 2, wx(["#a9c0cf", "#b9ccd8", "#9fb7c6"][(i + 3) % 3])); if(env.night) for(let q = 0; q < 3; q++) if(rand(i * 5 + q) > .4) box(x + w * (.12 + q * .26), cy - h * (.3 + rand(i + q) * .5), w * .1, 2, "#ffd879"); }
     c.fillStyle = wx("#86a978", "ground"); c.fillRect(-CW, cy, CW * 3, CH * 3);
     if(seaSide()){ c.fillStyle = wx("#4f88ad"); c.fillRect(seaSide() > 0 ? cx + lat[60] * 1.5 : -CW, cy, seaSide() > 0 ? CW * 2 : CW + cx + lat[60] * 1.5, CH * 3); }   // 水平線まで続く海
     for(const at of gates){ const [x1, y1] = P(WALL_L, CEIL, at), [x2, y2] = P(WALL_R, 0, at); box(x1, y1, x2 - x1, y2 - y1, "#07090b"); }   // トンネルの奥は暗い
@@ -995,7 +1061,7 @@ function glass(outside){
 const wiperAngle = () => Math.PI - (Math.PI - .2) * (.5 - .5 * Math.cos(wipe * Math.PI * 2));
 function weatherTick(dt, outside){                     // 雨つぶ・雪を増やし、ワイパーが通ったところを消す
   wxPhase += dt * (.5 + Math.abs(g.v) / 9);
-  if(!(env.rain || env.snow) || view !== "cab" || !hasCab()){ drops = []; return; }
+  if(!(env.rain || env.snow) || view !== "cab"){ drops = []; return; }
   const top = CH * .78, L = (top - CH * .03) * 1.08, px = CW * .42, py = top + 2;
   if(outside) for(let n = (env.rain ? 26 : 12) * dt * (1 + Math.abs(g.v) / 12); n > 0; n--) if(Math.random() < n && drops.length < 170)
     drops.push({ x:CW * (.04 + Math.random() * .92), y:CH * (.04 + Math.random() * .7), r:env.snow ? 1.5 + Math.random() * 3 : 2 + Math.random() * 3.5, snow:env.snow, w:CW });
@@ -1069,15 +1135,17 @@ function doctorSide(nose){                             // 横からの画面で�
 function openAir(i, s0, s1, n, st, land, EXT, { P, quad, face, wall, slab, f }){   // 地上の区画: 建物・木・柵・架線柱、地上駅の屋根
   const u = f / Math.max(1, s0 - g.x), ahead = s0 > g.x + NEAR + .5;
   const foot = land === "high" ? -7 : 0;               // 高架では、建物の足元がずっと下にある
+  const wild = st ? 0 : wildAt();
   if(land !== "river") for(const side of [-1, 1]){
     if(side === seaSide()) continue;
-    const q = i * 2 + (side > 0 ? 1 : 0), r = rand(q + 9), x = side * (13 + rand(q + 3) * 8) + (side > 0 ? 4 + EXT : 0), w = 7 + r * 5, h = foot * .5 + 5 + rand(q + 5) * 13;
-    if(i % 3 === (side > 0 ? 1 : 0) && r > .25){        // 建物: 線路側の壁と、こちらを向いた壁
+    const q = i * 2 + (side > 0 ? 1 : 0), r = rand(q + 9), x = side * (13 + rand(q + 3) * 8) + (side > 0 ? 4 + EXT : 0), w = 7 + r * 5, h = wild ? 4 + rand(q + 5) * 3 : foot * .5 + 5 + rand(q + 5) * 13;
+    if(i % 3 === (side > 0 ? 1 : 0) && r > [.25, .8, .95][wild]){        // 建物: 線路側の壁と、こちらを向いた壁
       const col = [[wx("#b9aa97"), wx("#d6c9b6")], [wx("#93a7b6"), wx("#b4c5d1")], [wx("#a59a94"), wx("#c8beb8")]][Math.floor(r * 2.99)];
       quad([P(x, foot, n), P(x, h, n), P(x, h, s1 + 3), P(x, foot, s1 + 3)], col[0]);
       if(ahead){ face(side < 0 ? x - w : x, side < 0 ? x : x + w, foot, h, s0, col[1]); if(u > 2.5) for(let y = foot + 1.4; y < h - 1; y += 2.6) for(let m = 0; m < 3; m++) face((side < 0 ? x - w : x) + w * (.12 + m * .29), (side < 0 ? x - w : x) + w * (.3 + m * .29), y, y + 1.3, s0, wx("#eef4f6", rand(q * 9 + y * 3 + m) > .4 ? "lit" : "")); }
-    } else if(ahead && !foot && r < .5 && !(st && side < 0)){
-      const tx = side * 10 + (side > 0 ? 3 + EXT : 0), [px, py] = P(tx, 3.1, s0); face(tx - .18, tx + .18, 0, 2.4, s0, wx("#7a5b43")); c.fillStyle = wx("#5d9c62", env.snow ? "ground" : ""); c.beginPath(); c.arc(px, py, 1.7 * u, 0, 7); c.fill();
+    } else if(ahead && !foot && r < [.5, .55, .95][wild] && !(st && side < 0)){
+      const tx = side * (10 + (wild ? rand(q + 13) * 9 : 0)) + (side > 0 ? 3 + EXT : 0), [px, py] = P(tx, 3.1, s0); face(tx - .18, tx + .18, 0, 2.4, s0, wx("#7a5b43")); c.fillStyle = wx("#5d9c62"); c.beginPath(); c.arc(px, py, 1.7 * u, 0, 7); c.fill();
+      if(env.snow){ c.fillStyle = wx("#5d9c62", "ground"); c.beginPath(); c.arc(px, py, 1.7 * u, 3.3, 6.12); c.fill(); }   // 葉につもった雪
     }
   }
   const near = Math.max(0, s0 - g.x), fence = i % 2 ? "#c3cacd" : "#b7bfc3", fh = land === "river" ? .35 : 1.2;
@@ -1110,7 +1178,7 @@ function cockpit(){                                    // 窓枠と運転台
 }
 function draw(){
   if(!line || !CW) return;
-  if(view === "cab" && hasCab()) drawCab(); else drawSide();
+  if(view === "cab") drawCab(); else drawSide();
 }
 function setView(v){
   view = v;
